@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-17T19:19:37Z",
+  "updated_at": "2026-12-17T20:07:45Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -177,21 +177,22 @@
       "name": "HEX",
       "category": "game",
       "subcategory": "board",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.1.0",
       "author": "XSlate",
-      "summary": "Classic connection board game on 7x7 or 9x9 hex grids. Connect opposite edges before your opponent in vs AI or 2-player pass-and-play.",
+      "summary": "Full 11x11 Hex with CrossPlay MCTS+RAVE AI (Easy/Normal/Hard), Resume, 2P Pass & Play, and CrossPlay-compatible PLAY NEARBY wireless multiplayer.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [
-        "storage"
+        "storage",
+        "nearby"
       ],
-      "size_bytes": 4437,
-      "sha256": "1214cf7af4880709c2f729e5932ebfac83fcf555df30013c0e659c94eaa9089a",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/hex-1.0.0.xapp",
+      "size_bytes": 19521,
+      "sha256": "5b455ebc08daf9c55e0b7e2a26e370e03b48120ac356fae13f68c0828e3a09af",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/hex-2.0.0.xapp",
       "icon_b64": "///////+f///+B///+AH///Bg///B+D//B/4P/B//g/g//8H4///x+f//+fn///n5///5+f//+fn///n5///5+f//+fn///n5///5+f//+fn///n5///5+P//8fg//8H8H/+D/wf+D//B+D//8GD///gB///+B////5///////8="
     },
     {
@@ -243,21 +244,22 @@
       "name": "KNUCKLEBONES",
       "category": "game",
       "subcategory": "dice",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.1.0",
       "author": "XSlate",
-      "summary": "Fast 3x3 dice-duel game vs AI. Stack matching dice in a column to multiply points and smash opponent dice.",
+      "summary": "Full Knucklebones with CrossPlay AI, pip-drawn combo dice, 2P Pass & Play, and CrossPlay-compatible PLAY NEARBY wireless multiplayer.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [
-        "storage"
+        "storage",
+        "nearby"
       ],
-      "size_bytes": 3443,
-      "sha256": "787b4579140d82c3b62c5888620dd98966857885d54493166dec86bd3993742b",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/knucklebones-1.0.0.xapp",
+      "size_bytes": 14348,
+      "sha256": "470c590d834d32c38b3bad38c238dc1f661767f1454c819907d2120d780f119a",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/knucklebones-2.0.0.xapp",
       "icon_b64": "////////////////8AAAD+AAAAfj///H5///5+f//+fn///n59/75+eP8efnz/Pn5///5+f//+fn///n5/5/5+f+f+fn///n5///5+f//+fnz/Pn54/x5+ff++fn///n5///5+f//+fj///H4AAAB/AAAA////////////////8="
     },
     {
@@ -287,11 +289,11 @@
       "name": "PICROSS",
       "category": "game",
       "subcategory": "puzzle",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.1.0",
       "author": "XSlate",
-      "summary": "Nonogram logic puzzles in 5x5 and 8x8 sizes with Fill/Mark toggle, live clue completion, hints, and solved streak tracking.",
+      "summary": "Full CrossPlay Picross bank (200+ unique line-solvable nonograms across 4 size tiers) with auto-marking, Classic/Free-Erase rules, Resume, and picture reveal.",
       "controls": [
         "touch",
         "buttons"
@@ -299,9 +301,9 @@
       "permissions": [
         "storage"
       ],
-      "size_bytes": 4408,
-      "sha256": "0fbc24193bace427b8ed330196e0947b25bbdc0798f7388635d7b98cb30ad884",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/picross-1.0.0.xapp",
+      "size_bytes": 17926,
+      "sha256": "bcf1b5791f6d3ca7ddd731c1070f8de52b86a9c3785a5869e86beb71878e18f7",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/picross-2.0.0.xapp",
       "icon_b64": "////////////////8AAAD+AAAAfj///H5///5+f//+fnw//n54H/5+cA/+fnGP/n5xj/5+cA/+fngfDn58PgZ+f/wAfn/48H5/8fh+f+P8fn/H/H5/j/5+fx/+fn4//n58f/5+eP/+fiD//H4AAAB/AAAA////////////////8="
     },
     {

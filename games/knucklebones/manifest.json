@@ -1,16 +1,16 @@
 {
   "id": "knucklebones",
   "name": "KNUCKLEBONES",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "category": "game",
   "subcategory": "dice",
   "abi": 1,
-  "min_firmware": "2.0.0",
+  "min_firmware": "2.1.0",
   "author": "XSlate",
-  "description": "Fast 3x3 dice-duel game vs AI. Stack matching dice in a column to multiply points and smash opponent dice.",
+  "description": "Full Knucklebones with CrossPlay AI, pip-drawn combo dice, 2P Pass & Play, and CrossPlay-compatible PLAY NEARBY wireless multiplayer.",
   "controls": ["touch", "buttons"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
+  "memory_kb": 256,
+  "permissions": ["storage", "nearby"],
   "entry": "app.wasm",
   "icon": "icon32.bin"
 }
