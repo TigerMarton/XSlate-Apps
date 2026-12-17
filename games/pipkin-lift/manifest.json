@@ -1,0 +1,16 @@
+{
+  "id": "pipkin-lift",
+  "name": "PIPKIN LIFT",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "arcade",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Cybiko-inspired elevator dispatcher starring The Pipkins. Includes Turn-Based and Real-Time modes.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 256,
+  "permissions": ["storage", "prevent_sleep"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}

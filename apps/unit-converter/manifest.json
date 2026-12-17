@@ -1,0 +1,16 @@
+{
+  "id": "unit-converter",
+  "name": "UNIT CONVERTER",
+  "version": "1.0.0",
+  "category": "app",
+  "subcategory": "utility",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Offline e-ink unit converter for length, weight, and temperature (MI/KM, FT/M, IN/CM, LB/KG, F/C).",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}

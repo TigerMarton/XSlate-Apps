@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-17T04:34:49Z",
+  "catalog_name": "XSlate Official Store",
+  "categories": [
+    {
+      "id": "game",
+      "label": "Games",
+      "install_dir": "games",
+      "shelf": "Games"
+    },
+    {
+      "id": "app",
+      "label": "Apps",
+      "install_dir": "apps",
+      "shelf": "Apps"
+    }
+  ],
+  "packages": [
+    {
+      "id": "pipkin-lift",
+      "name": "PIPKIN LIFT",
+      "category": "game",
+      "subcategory": "arcade",
+      "version": "1.0.0",
+      "abi": 1,
+      "min_firmware": "2.0.0",
+      "author": "XSlate",
+      "summary": "Cybiko-inspired elevator dispatcher starring The Pipkins. Includes Turn-Based and Real-Time modes.",
+      "controls": [
+        "touch",
+        "buttons"
+      ],
+      "permissions": [
+        "storage",
+        "prevent_sleep"
+      ],
+      "size_bytes": 10572,
+      "sha256": "b0702ebe32e0b75eaf9b974e3de65bf26b894c055858c1ee0246f3912a6fab37",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/pipkin-lift-1.0.0.xapp",
+      "icon_b64": "/////////////n////w////4H///8A///+AH///+f////n////5///gAAB/4AAAf+AAAH/j+fx/4/n8f+P5/H/jGYx/4xmMf+MZjH/jGYx/4/n8f+P5/H/j+fx/4/n8f+P5/H/j+fx/4/n8f+AAAH/gAAB/gAAAH4AAAB/////8="
+    },
+    {
+      "id": "xapp-demo",
+      "name": "WASM DEMO",
+      "category": "game",
+      "subcategory": "demo",
+      "version": "1.0.0",
+      "abi": 1,
+      "min_firmware": "2.0.0",
+      "author": "XSlate",
+      "summary": "Pilot WebAssembly SD-card app verifying graphics, touch, buttons, and sandboxed storage.",
+      "controls": [
+        "touch",
+        "buttons"
+      ],
+      "permissions": [
+        "storage"
+      ],
+      "size_bytes": 1800,
+      "sha256": "19a5c58f6deac7be58f684b6b57c4955aae4927aaa8a5e835037eb834d9baae8",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/xapp-demo-1.0.0.xapp",
+      "icon_b64": ""
+    },
+    {
+      "id": "unit-converter",
+      "name": "UNIT CONVERTER",
+      "category": "app",
+      "subcategory": "utility",
+      "version": "1.0.0",
+      "abi": 1,
+      "min_firmware": "2.0.0",
+      "author": "XSlate",
+      "summary": "Offline e-ink unit converter for length, weight, and temperature (MI/KM, FT/M, IN/CM, LB/KG, F/C).",
+      "controls": [
+        "touch",
+        "buttons"
+      ],
+      "permissions": [
+        "storage"
+      ],
+      "size_bytes": 3163,
+      "sha256": "dafaf9eb578a71a24d4858d20584ae6e6137c877b9b81be5a7e496dbd999ccde",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/unit-converter-1.0.0.xapp",
+      "icon_b64": "//////8AAP/4AAAf+AAAH/H//4/x//+P8f//j/HAA4/xwAOP8f//j/H//4/x//+P8c5zj/GOcY/x3/uP8f//j/H//4/x3/uP8Y5xj/HOcY/x//GP8f/xj/H/8Y/xznGP8c5zj/H//4/x//+P8f//j/gAAB/4AAAf/wAA//////8="
+    }
+  ]
+}
