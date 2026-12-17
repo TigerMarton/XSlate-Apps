@@ -52,4 +52,4 @@ This compiles every package with `clang --target=wasm32 -nostdlib -Os`, produces
 - **Over Wi-Fi:** Push to your fork and set `/.crosspoint/xslate-store.cfg` on the SD card to your fork's `raw.githubusercontent.com/.../catalog.json` URL.
 - **Offline (USB / WebUI):** Copy `dist/<id>-<version>.xapp` into `/.crosspoint/apps/` on the SD card; XSlate auto-extracts it on next open.
 
-See [docs/SDK.md](docs/SDK.md) for the full `xslate_v1` API reference.
+See [docs/SDK.md](docs/SDK.md) for the full `xslate_v1` API reference and [CONTRIBUTING.md](CONTRIBUTING.md) for PR submission guidelines.
