@@ -1,0 +1,16 @@
+{
+  "id": "forehead",
+  "name": "FOREHEAD",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "party",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Party charades & guessing game with 6 themed decks (Animals, Movies, Food, Places, Actions, Objects) and a 60-second timer.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}

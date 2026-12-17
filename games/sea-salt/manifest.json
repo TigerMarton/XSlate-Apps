@@ -1,0 +1,16 @@
+{
+  "id": "sea-salt",
+  "name": "SEA SALT",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "cards",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Ocean-themed hand-building and duo-combo card game vs AI. Collect pairs, trigger bonuses, and call Stop at 7+ points to race to 30.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}
