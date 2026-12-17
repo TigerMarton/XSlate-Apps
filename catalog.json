@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-17T16:07:26Z",
+  "updated_at": "2026-12-17T16:49:13Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -35,7 +35,7 @@
         "storage"
       ],
       "size_bytes": 5121,
-      "sha256": "0aa5de6365e89ee0b83c665cf55388e2c9022e483f2f64b013bd4421ad725a61",
+      "sha256": "5459657c869c27d902f7518202a9ac93b73c891bd46138b7217afb34901d3ef9",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/battleship-1.0.0.xapp",
       "icon_b64": "/////////////n////5////+f///gAH//gAAf/wAAD/8//8/+P//H/j//x/4//8f+P5/H/j4Hx/4wAMf+AAAH/gOcB/wPnwP4P5/B+P+f8fn///n4///x+P//8fj///H8///z/Hz/4/4gP4HyAB4A8AeAPPgfwH/+P/P//////8="
     },
@@ -44,21 +44,22 @@
       "name": "CONNECT FOUR",
       "category": "game",
       "subcategory": "board",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.1.0",
       "author": "XSlate",
-      "summary": "Classic 7x6 disc-dropping strategy game against a smart minimax AI or 2-player pass-and-play.",
+      "summary": "Full Connect Four with Start Menu, Solo AI (Easy/Medium/Hard), 2P Pass & Play, PLAY NEARBY wireless multiplayer, and Rules.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [
-        "storage"
+        "storage",
+        "nearby"
       ],
-      "size_bytes": 4056,
-      "sha256": "8db569cfc1931ed40cd0a423f613d6772f5e7d64f3862605ea7c0ccd390a4f3d",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/connect-four-1.0.0.xapp",
+      "size_bytes": 5073,
+      "sha256": "afb53d1772cf2469b99405cfcd7b225ed91524f602eddb989d9aa8e58562401b",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/connect-four-2.0.0.xapp",
       "icon_b64": "/////////+////+D////g////wH///+D////g////+///+////+D////g////wH///+D////g////+////f////B////wf///4D////B////wf////f////////7////4P///+D////Af///4P///+D////7//////////////8="
     },
     {
@@ -79,7 +80,7 @@
         "storage"
       ],
       "size_bytes": 5880,
-      "sha256": "069821eb12f41f55fbc58e102ee0e4318b354ae729962af21e74159d3adb4f48",
+      "sha256": "7b86c677cf8cfd253567e77ce445eceeafef72eb94f50b1ae81c483df5a59e3e",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/connections-1.0.0.xapp",
       "icon_b64": "////////////////8AAAD+AAAAfj/n/H5/5/5+f+f+fn/n/n5/5/5+f+f+fn/n/n5/5/5+f+f+fn/n/n4AAAB+AAAAfn/n/n5/5/5+f+f+fn/n/n5/5/5+f+f+fn/n/n5/5/5+f+f+fj/n/H4AAAB/AAAA////////////////8="
     },
@@ -101,7 +102,7 @@
         "storage"
       ],
       "size_bytes": 4043,
-      "sha256": "0fb7ce0f8082f24cd6f2a72fb59c5d937ba16141debd51e58bdbf397bfa39c89",
+      "sha256": "9442c184d285e0844d9438693dcdae4c2d7a59c279948b6cf284e505ea0bba5e",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/dungeon-1.0.0.xapp",
       "icon_b64": "/////////////////8P///8A/wf8ADwH8CQAJ+DnAOfj58Pn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fnw+fH5wDnB+QAJA/gPAA/4P8A////w/////////////////8="
     },
@@ -123,7 +124,7 @@
         "storage"
       ],
       "size_bytes": 4043,
-      "sha256": "7a874e911942099bd404bccbc9e011f7ebe00da73213e0d1f685a0ebf3fa74c1",
+      "sha256": "fa6b207fac8d78cc3b7f9b7e6b320027d0101d97da67aea16088c41d3444e645",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/forehead-1.0.0.xapp",
       "icon_b64": "//////wAAD/4AAAf/AAAP/8f+P//H/j//x/4//8f+P//H/j//x/4//+P8f//x+P//+PH///xj///+B////w////8P///+B////GP///jx///x+P//4/x//8f+P//H/j//x/4//8f+P//H/j//x/4//wAAD/4AAAf/AAAP/////8="
     },
@@ -145,7 +146,7 @@
         "storage"
       ],
       "size_bytes": 5364,
-      "sha256": "084f1c2a78cb38bc3d7f06cbda748062ba401f45c6e4f75e680730969cd6167e",
+      "sha256": "5f0e06e90863126591bd8ab439ef24c11ccf9d13a39236e3f8179487e606e88d",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/go-1.0.0.xapp",
       "icon_b64": "//////////////////////j+fx/wfD4P8HgeD/B8Pg/4/D8f//////////////////////3//7/4fD4f8Hw+D/B8Pg/4fD4f/f//v//////////////////////4/D8f8Hw+D/B4Hg/wfD4P+P5/H/////////////////////8="
     },
@@ -167,7 +168,7 @@
         "storage"
       ],
       "size_bytes": 5427,
-      "sha256": "67f3cecacf00d47c0c515324d8aeeab48ebaacb49cd93abd25df8935c87142b4",
+      "sha256": "2b6b4dd72c9c72eaa9011ca0e5d18d9c6c9340e7b59c13c2b208ceeb256757d7",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/hearts-1.0.0.xapp",
       "icon_b64": "//////////////////////4H4H/4AYAf8AAAD+H4H4fD/D/Dx///48////OP///zj///8Y////HP///zx///48f//+Pj///H8f//j/D//w/4f/4f/D/8P/4f+H//D/D//4fh///jw///8Y////gf///8P/////////////////8="
     },
@@ -189,7 +190,7 @@
         "storage"
       ],
       "size_bytes": 4593,
-      "sha256": "1d4020fc34f06d8a756f59d0e552892c6e9387a958bf467fe8aee030c999c500",
+      "sha256": "0e27cde4835c3fb5322a95b70c8d706e642ae55e7027c87f87a86742826ae3c7",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/hex-1.0.0.xapp",
       "icon_b64": "///////+f///+B///+AH///Bg///B+D//B/4P/B//g/g//8H4///x+f//+fn///n5///5+f//+fn///n5///5+f//+fn///n5///5+f//+fn///n5///5+P//8fg//8H8H/+D/wf+D//B+D//8GD///gB///+B////5///////8="
     },
@@ -211,7 +212,7 @@
         "storage"
       ],
       "size_bytes": 4125,
-      "sha256": "55d1e789c87caf5de2ea06dccbbdec32cd6c932fabfc2ca1cc3ab5b6561c2825",
+      "sha256": "36667b58b42a2bce2bc62b64cfd013e2967c5fe921a7023cfc54c011ddba4e3b",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/insider-1.0.0.xapp",
       "icon_b64": "/////////////////////////////////////+AH4AfAAYADx+AH44/8P/GP/n/xj///8Y9//vGOD/Bxjg/wcY/H4/HP5+fzx///48f//+Pj///H8D/8D/gDwB/+AAB///AP///8P/////////////////////////////////8="
     },
@@ -233,7 +234,7 @@
         "storage"
       ],
       "size_bytes": 5889,
-      "sha256": "033fccc1df7ba081ffab99c80728d1b28c83c180bd9c9ebb699db235b279e9f4",
+      "sha256": "34fd3775884f0ca35051e4c6d4f1d98995c19ce6d9105d9ca10100bed5ea9343",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/jaipur-1.0.0.xapp",
       "icon_b64": "/////////////////gAAf/wAAD/4cY4f+PPPH/Hjx4/j5+fHx8fj48fH4+OAAAABgAAAAcfH4+PHx+Pj48fjx/Hn54/w48cP+OPHH/xzzj/+MYx//hGIf/8ZmP//iBH//8AD///AA///4Af///AP///wD///+B////5///////8="
     },
@@ -255,7 +256,7 @@
         "storage"
       ],
       "size_bytes": 3599,
-      "sha256": "f6064d2a4e768b855a80dd80c876a815a56321ac4558606b2a125a8711a42cdf",
+      "sha256": "eedcb4906602fb50c9439f9d070edf64dc11edb213c8ca17104d71892f639429",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/knucklebones-1.0.0.xapp",
       "icon_b64": "////////////////8AAAD+AAAAfj///H5///5+f//+fn///n59/75+eP8efnz/Pn5///5+f//+fn///n5/5/5+f+f+fn///n5///5+f//+fnz/Pn54/x5+ff++fn///n5///5+f//+fj///H4AAAB/AAAA////////////////8="
     },
@@ -277,7 +278,7 @@
         "storage"
       ],
       "size_bytes": 4442,
-      "sha256": "96da37ebe4880629195b2a8d1751d771da5691086fb20db70f6084fe44c3112b",
+      "sha256": "3f104c523a2df8557cc68f553e72f550c3b2401dedc34baef29f3030e6c381f8",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/murdle-1.0.0.xapp",
       "icon_b64": "//////+f///8B///+AP///jj///x8///8/H//+Px8H/j8eA/5/PGH+fzz4/n48+P5+OPx+Pnj8fjx8/n88fP5/APx+fwD8fn8A/nx/GP48fxj+PP8Y/wD/GP8A/4H/AP/D/xj///8Y////GP///xj///+B////gf//////////8="
     },
@@ -299,7 +300,7 @@
         "storage"
       ],
       "size_bytes": 4564,
-      "sha256": "6c43a9dc5565c3ff1a437f780f8f284704a5e537a0e193a46ec64bb8f2a13ab2",
+      "sha256": "651cde56f67a56edd891b64f131d8ba496202568e054d1a62879e37ed857290b",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/picross-1.0.0.xapp",
       "icon_b64": "////////////////8AAAD+AAAAfj///H5///5+f//+fnw//n54H/5+cA/+fnGP/n5xj/5+cA/+fngfDn58PgZ+f/wAfn/48H5/8fh+f+P8fn/H/H5/j/5+fx/+fn4//n58f/5+eP/+fiD//H4AAAB/AAAA////////////////8="
     },
@@ -322,7 +323,7 @@
         "prevent_sleep"
       ],
       "size_bytes": 10529,
-      "sha256": "b7934076cc6115d12cf6acb499307ec2728a8ceb5b46b11f7b348cdbe4c8e284",
+      "sha256": "b25f6b68ef4c17124752a03a12cf1ae6e88375901eebddaf0d5aaccc0a5e442b",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/pipkin-lift-1.0.1.xapp",
       "icon_b64": "/////////////n////w////4H///8A///+AH///+f////n////5///gAAB/4AAAf+AAAH/j+fx/4/n8f+P5/H/jGYx/4xmMf+MZjH/jGYx/4/n8f+P5/H/j+fx/4/n8f+P5/H/j+fx/4/n8f+AAAH/gAAB/gAAAH4AAAB/////8="
     },
@@ -344,7 +345,7 @@
         "storage"
       ],
       "size_bytes": 5097,
-      "sha256": "af0045ff71f12dcb25036ef62af53f2c3183bca3e53c9c31633cb95a3ee4d285",
+      "sha256": "eabdef8f76231b172bac1861a9969b2c26d8fed30bb886e4e2ba980158f0f055",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/sea-salt-1.0.0.xapp",
       "icon_b64": "//////////////////4AH//+AA///h+P+P4fD/B+Hh/wPgw/8R4Af/GOQP/xxmH/8eBj//Hwcf/x+HH/8fw4//H+PP/x/xx/+P+OP/x/xj/+P+Mf+A/xH+AP+I/gB/wP4+P+B+Hx/wfw8H8P+AAAD/4AAB////////////////8="
     },
@@ -353,11 +354,11 @@
       "name": "SUDOKU",
       "category": "game",
       "subcategory": "puzzle",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.1.0",
       "author": "XSlate",
-      "summary": "Classic 9x9 Sudoku puzzle with randomized valid boards, conflict detection, number pad, and solved counter.",
+      "summary": "Full human-graded Sudoku (Easy, Medium, Hard, Expert) with Pencil Marks, 24-step Undo, Technique Hints, Resume, and Records.",
       "controls": [
         "touch",
         "buttons"
@@ -365,9 +366,9 @@
       "permissions": [
         "storage"
       ],
-      "size_bytes": 3268,
-      "sha256": "535bd33f4b723f14124d9b955fa324d1e87995ffd9471e50e9e66eacedacb8bf",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/sudoku-1.0.0.xapp",
+      "size_bytes": 16006,
+      "sha256": "0f50045633c9130fec5aec65962b2c03612bd0bcb5bde03992356690e560fbee",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/sudoku-2.0.0.xapp",
       "icon_b64": "//////////////////Pz///x8f//8/P///Pz///z8///8/P//+Pj///j4//wAAAP8AAAD//j4///5+f//+fn///n5///5+f//8fH//AAAA/wAAAP/8fH///Hx///z8///8/P///Pz///z8///4+P///Pz/////////////////8="
     },
     {
@@ -388,7 +389,7 @@
         "storage"
       ],
       "size_bytes": 4723,
-      "sha256": "bcbf0b086ae5a60c158a6bb827238771304fcbcde2a6aecf4a29a7bd7cd20f08",
+      "sha256": "bc95ad4b97f43c195ede1fdae78fadcbaf70705c872e223d03379cfee4b61b4a",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/tabletop-1.0.0.xapp",
       "icon_b64": "////////7////4H///8A///+GH///Dw///h+H//w5w//8eeH////w////+P///5z8AA+c8AAH+PAAA/Dz/+Ph4//jw+P+44fj/GOP4/zjn+P/4//j/+P/4//j/+Of4//jn+P/4//j/+P/4//z/+P/8AAH//gAB//+AD///////8="
     },
@@ -410,7 +411,7 @@
         "storage"
       ],
       "size_bytes": 4543,
-      "sha256": "ad8c522a4ee222059172e5527f6455d6d19d3c84d41c1c09d76693e5e571a4d0",
+      "sha256": "86d23a2abcb2048c286709b532f892ed91b6eb8e608f1d2d604163e2f990a174",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/toy-battle-1.0.0.xapp",
       "icon_b64": "/////////n////gf///wD///48f//+PH///n5///4+f//8PH//+AD//+AA/4GDw/8AB//+GB///jx///5+f//+fn///jx///4YH///AAf//4GDw///4AD///gA///8PH///j5///5+f//+PH///jx///8A////gf///+f/////8="
     },
@@ -432,7 +433,7 @@
         "storage"
       ],
       "size_bytes": 4397,
-      "sha256": "04ab230250bcd8be59edb323e75ab8b046c185e767ba32fdfe28be96129c276d",
+      "sha256": "86c0b55ea16f1653c1692e5ce4a6cb9796fb5b36f8e8bfd3e6df27018fed7506",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/train-tracks-1.0.0.xapp",
       "icon_b64": "////////3f///4j////A////4f///cH///iA///8DH///h4z/9wfAf+ID4P/wMeH/+HjA/3B8BH4gPg7/Ax4f/4eMD/cHwEfiA+Dv8DHh//h4wP/wfAR/4D4O//MeH///jA///8BH///g7///4f///8D////Ef///7v///////8="
     },
@@ -454,7 +455,7 @@
         "storage"
       ],
       "size_bytes": 5438,
-      "sha256": "a4b376572f794d8057a8d803262e9f62788a62af17206f294870eaa3e8afe64e",
+      "sha256": "e2629958db0f65b6da5f387ada90b8f1ab607496547ffe572ba42b471d1ba780",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/trivia-1.0.0.xapp",
       "icon_b64": "///////n5///gYH//wAA//48PH/+PDx//H5+P/h+fB/wPnwP435+x+P+f8fn/n/n5/w/5+P8P8fj/D/Hw/gfw8fgB+PP4Afzj/5/8c/+f/HP/n/zx/5/4+H+f4fwfn4P8H5+D/H8P4/4/D8f+HgeH/wBgD/+A8B//9/7//////8="
     },
@@ -476,7 +477,7 @@
         "storage"
       ],
       "size_bytes": 4481,
-      "sha256": "e408b07576ec3cd00035b52497e991701f81d7cfcfba5f71f2f9caf9a74b6416",
+      "sha256": "87fdc2ad582e9e9c2e703e7d64271dadc423326ba7c186072e6a98dbee7b582d",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/underhand-1.0.0.xapp",
       "icon_b64": "//////////////////AP///AA///A8D//h/4f/w//D/8f/4/+P//H/j//x/5//+f8f//j/H//4/xw8OP8cPDj/HDw4/xw8OP+f//n/j//x/8fn4//Dw8P/48PH/+fD5//n/+f/4f+H//D/D//4/x///AA///wAP///AP//////8="
     },
@@ -498,7 +499,7 @@
         "storage"
       ],
       "size_bytes": 3845,
-      "sha256": "881abbcdb87db6811c0e0fa727b6236a814cb4c70194b6eec4ba25830d25a933",
+      "sha256": "6b315c5e055392fd0dcf8dd39efd2794292ab6d0e0892b03fc6b318ed61fd6f3",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/wavelength-1.0.0.xapp",
       "icon_b64": "/////////////////P5/P/j+fx/4/n8f+P5/H/j+fx/4/n8f+PgfH/jwDx/48A8f+P//H/j//x/9//8f//5/H//+fz/wPn//4B5//+A+f//4/nwH+P54B/j+fA/4/n8f+P5/H/j+fx/4/n8f+P5/H/z+fz////////////////8="
     },
@@ -507,20 +508,22 @@
       "name": "WORDLE",
       "category": "game",
       "subcategory": "word",
-      "version": "1.0.1",
+      "version": "2.0.0",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.1.0",
       "author": "XSlate",
-      "summary": "5-letter word guessing puzzle with on-screen QWERTY keyboard, crisp e-ink tile feedback, and win streak.",
+      "summary": "Full Wordle with Today's NYT puzzle, Archive browser, Random play, online wordlist & NYT sync, Stats histogram, and Rules.",
       "controls": [
-        "touch"
+        "touch",
+        "buttons"
       ],
       "permissions": [
-        "storage"
+        "storage",
+        "network"
       ],
-      "size_bytes": 4171,
-      "sha256": "0010538a5c9477d3821137cfca078eada96b24ff6efe0196ddd6c3ede53fe750",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/wordle-1.0.1.xapp",
+      "size_bytes": 24050,
+      "sha256": "782901966375e4337e237a5bc634041e2b11eabb5e8a9b8c4641b8eb97264973",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/wordle-2.0.0.xapp",
       "icon_b64": "///////////////////////+f////D////w////4H///+B////GP///xj///48f//+PH///H4///x+P//4AB//+AAf//D/D//x/4//4//H/+P/x//n/+f//////////z////4///+8P///GH///wD///+B////w///////////8="
     },
     {
@@ -541,7 +544,7 @@
         "storage"
       ],
       "size_bytes": 1800,
-      "sha256": "3359cfba3dd9af15d7f964afdc893743aed5ff6b70b5713039754736c20e450d",
+      "sha256": "1eeba4cca6bc801769054cfa1e30b94e435a61d3009a975239228c80ae923aca",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/xapp-demo-1.0.0.xapp",
       "icon_b64": ""
     },
@@ -563,7 +566,7 @@
         "storage"
       ],
       "size_bytes": 3901,
-      "sha256": "a938b4dce61b941b7f1198233f26cad53d344a802b1e89cdeb51c36a734e7155",
+      "sha256": "5bedba78175c62d5faf4d47fe3dfd5198dc48c566b13f6945dbbee9bd907123a",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/yahtzee-1.0.0.xapp",
       "icon_b64": "///////////gAAAH4AAAB+f//+fn///n5///5+f/4CfkAOAn5ADgJ+f/4Cfn///n5///5+f//+fn/+An5ADgJ+QA4Cfn/+An5///5+f//+fn///n5//gJ+QA76fkAO+n5//gJ+f//+fn///n5///5+AAAAfgAAAH//////////8="
     },
@@ -586,7 +589,7 @@
         "network"
       ],
       "size_bytes": 3645,
-      "sha256": "53e4bccfbd7307d317f8c0dba4f40b538234e02d05d8d4d33ab0b5736c3d0ce3",
+      "sha256": "e3db8e3f6ccf3c24bb7f348954fdd215ea4c86374dd89a0cb39fac74685a7192",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/daily-quote-1.0.1.xapp",
       "icon_b64": "//////8AAP/4AAAf+AAAH/H//4/x//+P8f//j/HAA4/xwAOP8f//j/H//4/x//+P8c5zj/GOcY/x3/uP8f//j/H//4/x3/uP8Y5xj/HOcY/x//GP8f/xj/H/8Y/xznGP8c5zj/H//4/x//+P8f//j/gAAB/4AAAf/wAA//////8="
     },
@@ -608,7 +611,7 @@
         "storage"
       ],
       "size_bytes": 3163,
-      "sha256": "23e5c9cb1154e47c9ab3d3cf6bff981a7b43d8ce099f72411ee0abd42dad3ccf",
+      "sha256": "05c08d14edba8c576f4c1138315e9aa0df8ac6a92a093d09d6fbcda412e5094c",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/unit-converter-1.0.0.xapp",
       "icon_b64": "//////8AAP/4AAAf+AAAH/H//4/x//+P8f//j/HAA4/xwAOP8f//j/H//4/x//+P8c5zj/GOcY/x3/uP8f//j/H//4/x3/uP8Y5xj/HOcY/x//GP8f/xj/H/8Y/xznGP8c5zj/H//4/x//+P8f//j/gAAB/4AAAf/wAA//////8="
     }

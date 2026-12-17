@@ -1,16 +1,16 @@
 {
   "id": "wordle",
   "name": "WORDLE",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "category": "game",
   "subcategory": "word",
   "abi": 1,
-  "min_firmware": "2.0.0",
+  "min_firmware": "2.1.0",
   "author": "XSlate",
-  "description": "5-letter word guessing puzzle with on-screen QWERTY keyboard, crisp e-ink tile feedback, and win streak.",
-  "controls": ["touch"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
+  "description": "Full Wordle with Today's NYT puzzle, Archive browser, Random play, online wordlist & NYT sync, Stats histogram, and Rules.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 512,
+  "permissions": ["storage", "network"],
   "entry": "app.wasm",
   "icon": "icon32.bin"
 }

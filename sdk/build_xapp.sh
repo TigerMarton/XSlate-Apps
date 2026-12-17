@@ -23,27 +23,57 @@ fi
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
-COMMON_FLAGS=(
-  --target=wasm32
-  -nostdlib
-  -fno-builtin
-  -Os
-  -I"$SCRIPT_DIR"
-  -Wl,--no-entry
-  -Wl,--allow-undefined
-  -Wl,--export=app_init
-  -Wl,--export=app_loop
-  -Wl,--export=app_render
-  -Wl,--export=app_on_exit
-  -Wl,--initial-memory=65536
-  -Wl,--max-memory=262144
-  -Wl,-z,stack-size=16384
-)
+WASI_CLANG="${WASI_SDK_PATH:-$HOME/.local/wasi-sdk}/bin/clang++"
 
-if [[ "$SRC" == *.cpp ]]; then
-  clang++ "${COMMON_FLAGS[@]}" -std=c++17 -fno-exceptions -fno-rtti "$SRC" -o "$WORK_DIR/app.wasm"
+if [ -f "$APP_DIR/wasi.txt" ] && [ -x "$WASI_CLANG" ]; then
+  # Multi-file C++17 WASI reactor build (compiles native CrossPlay *Core.cpp verbatim!)
+  SRCS=("$APP_DIR"/*.cpp)
+  "$WASI_CLANG" \
+    --target=wasm32-wasi \
+    -mexec-model=reactor \
+    -Os \
+    -ffunction-sections \
+    -fdata-sections \
+    -std=c++17 \
+    -fno-exceptions \
+    -fno-rtti \
+    -I"$SCRIPT_DIR" \
+    -I"$APP_DIR" \
+    -Wl,--gc-sections \
+    -Wl,--strip-all \
+    -Wl,--allow-undefined \
+    -Wl,--export=app_init \
+    -Wl,--export=app_loop \
+    -Wl,--export=app_render \
+    -Wl,--export=app_on_exit \
+    -Wl,--initial-memory=262144 \
+    -Wl,--max-memory=2097152 \
+    -Wl,-z,stack-size=32768 \
+    "${SRCS[@]}" \
+    -o "$WORK_DIR/app.wasm"
 else
-  clang "${COMMON_FLAGS[@]}" -std=c11 "$SRC" -o "$WORK_DIR/app.wasm"
+  COMMON_FLAGS=(
+    --target=wasm32
+    -nostdlib
+    -fno-builtin
+    -Os
+    -I"$SCRIPT_DIR"
+    -Wl,--no-entry
+    -Wl,--allow-undefined
+    -Wl,--export=app_init
+    -Wl,--export=app_loop
+    -Wl,--export=app_render
+    -Wl,--export=app_on_exit
+    -Wl,--initial-memory=65536
+    -Wl,--max-memory=262144
+    -Wl,-z,stack-size=16384
+  )
+
+  if [[ "$SRC" == *.cpp ]]; then
+    clang++ "${COMMON_FLAGS[@]}" -std=c++17 -fno-exceptions -fno-rtti "$SRC" -o "$WORK_DIR/app.wasm"
+  else
+    clang "${COMMON_FLAGS[@]}" -std=c11 "$SRC" -o "$WORK_DIR/app.wasm"
+  fi
 fi
 
 cp "$APP_DIR/manifest.json" "$WORK_DIR/manifest.json"

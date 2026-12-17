@@ -12,14 +12,26 @@ from pathlib import Path
 
 KNOWN_IMPORTS = {
     "xslate.gfx_screen_w", "xslate.gfx_screen_h", "xslate.gfx_clear", "xslate.gfx_pixel",
-    "xslate.gfx_line", "xslate.gfx_rect", "xslate.gfx_fill_rect", "xslate.gfx_header_band",
-    "xslate.gfx_commit", "xslate.gfx_text_w", "xslate.gfx_draw_caps_centered", "xslate.gfx_font_metric",
+    "xslate.gfx_line", "xslate.gfx_rect", "xslate.gfx_fill_rect",
+    "xslate.gfx_rounded_rect", "xslate.gfx_fill_rounded_rect",
+    "xslate.gfx_circle", "xslate.gfx_fill_circle", "xslate.gfx_blit_1bpp", "xslate.gfx_draw_text",
+    "xslate.gfx_header_band", "xslate.gfx_commit", "xslate.gfx_text_w",
+    "xslate.gfx_draw_caps_centered", "xslate.gfx_font_metric",
     "xslate.input_was_pressed", "xslate.input_was_released", "xslate.input_is_pressed",
     "xslate.input_was_tapped", "xslate.input_was_touch_down", "xslate.input_swallow_touch",
-    "xslate.fs_read", "xslate.fs_write",
+    "xslate.input_was_swipe",
+    "xslate.fs_read", "xslate.fs_write", "xslate.fs_file_size", "xslate.fs_delete",
     "xslate.sys_millis", "xslate.sys_seed", "xslate.sys_is_eego_a4",
+    "xslate.sys_local_date", "xslate.sys_unix_time",
     "xslate.sys_request_update", "xslate.sys_prevent_sleep", "xslate.sys_leave", "xslate.sys_log",
-    "xslate.net_is_connected", "xslate.net_last_status", "xslate.net_http_get",
+    "xslate.net_is_connected", "xslate.net_last_status", "xslate.net_http_get", "xslate.net_download_file",
+    "xslate.link_start", "xslate.link_update", "xslate.link_is_first", "xslate.link_peer_name",
+    "xslate.link_send", "xslate.link_recv", "xslate.link_stop",
+    "wasi_snapshot_preview1.proc_exit", "wasi_snapshot_preview1.fd_write",
+    "wasi_snapshot_preview1.fd_close", "wasi_snapshot_preview1.fd_seek",
+    "wasi_snapshot_preview1.clock_time_get", "wasi_snapshot_preview1.random_get",
+    "wasi_snapshot_preview1.environ_sizes_get", "wasi_snapshot_preview1.environ_get",
+    "wasi_snapshot_preview1.args_sizes_get", "wasi_snapshot_preview1.args_get",
 }
 
 
