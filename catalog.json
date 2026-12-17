@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-17T20:46:42Z",
+  "updated_at": "2026-12-17T20:53:00Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -68,21 +68,22 @@
       "name": "CONNECTIONS",
       "category": "game",
       "subcategory": "word",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.1.0",
       "author": "XSlate",
-      "summary": "Group 16 words into 4 hidden categories with 4 mistakes allowed. Includes 24 curated puzzles, Shuffle, One-Away alerts, and streak tracking.",
+      "summary": "Full Connections with NYT Archive sync over Wi-Fi, Archive browser, Random play, One Away hints, Shuffle, and built-in offline puzzles.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [
-        "storage"
+        "storage",
+        "network"
       ],
-      "size_bytes": 5724,
-      "sha256": "b157546bde762a2e7d2c77d51ade7c1cd772de783ea6c21f8719d6f210f8722c",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/connections-1.0.0.xapp",
+      "size_bytes": 21166,
+      "sha256": "8316971160d589858a6eaf80f551476141835a1f1b1e9d0f664d044231ba6926",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/connections-2.0.0.xapp",
       "icon_b64": "////////////////8AAAD+AAAAfj/n/H5/5/5+f+f+fn/n/n5/5/5+f+f+fn/n/n5/5/5+f+f+fn/n/n4AAAB+AAAAfn/n/n5/5/5+f+f+fn/n/n5/5/5+f+f+fn/n/n5/5/5+f+f+fj/n/H4AAAB/AAAA////////////////8="
     },
     {
@@ -424,11 +425,11 @@
       "name": "TRAIN TRACKS",
       "category": "game",
       "subcategory": "puzzle",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.1.0",
       "author": "XSlate",
-      "summary": "Route a continuous railway from station A to B matching every row and column track count. Includes Hint and solved streak.",
+      "summary": "Full Train Tracks with CrossPlay unique-solution puzzle generator (6x6, 8x8, 10x10), 3-tier logic Solver hints, Check, Undo, and Resume.",
       "controls": [
         "touch",
         "buttons"
@@ -436,9 +437,9 @@
       "permissions": [
         "storage"
       ],
-      "size_bytes": 4241,
-      "sha256": "97eac00843817a281d96e8843e98937e84793e94bf48cee14c950fc478821099",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/train-tracks-1.0.0.xapp",
+      "size_bytes": 20668,
+      "sha256": "290032497ea093c18d3bbdad8e329c878f1a9f5b7cf05d8399f32cb554064842",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/train-tracks-2.0.0.xapp",
       "icon_b64": "////////3f///4j////A////4f///cH///iA///8DH///h4z/9wfAf+ID4P/wMeH/+HjA/3B8BH4gPg7/Ax4f/4eMD/cHwEfiA+Dv8DHh//h4wP/wfAR/4D4O//MeH///jA///8BH///g7///4f///8D////Ef///7v///////8="
     },
     {
@@ -446,21 +447,22 @@
       "name": "TRIVIA",
       "category": "game",
       "subcategory": "quiz",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.1.0",
       "author": "XSlate",
-      "summary": "Multiple-choice trivia across Science, History, Geography, Literature, and Tech with streak and high-score tracking.",
+      "summary": "Full Trivia with Multiple Choice & Quizmaster modes, category & difficulty filters, live OpenTDB question sync over Wi-Fi, and offline bank.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [
-        "storage"
+        "storage",
+        "network"
       ],
-      "size_bytes": 5282,
-      "sha256": "02e89cba55e944764d5b4e5b8b836171ba012fe0c7ae291f30d5927f7f7860a1",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/trivia-1.0.0.xapp",
+      "size_bytes": 20530,
+      "sha256": "8cb0280dfccad226a0e64fdaba364feedc0723129693a42fc11bddf1a5d08363",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/trivia-2.0.0.xapp",
       "icon_b64": "///////n5///gYH//wAA//48PH/+PDx//H5+P/h+fB/wPnwP435+x+P+f8fn/n/n5/w/5+P8P8fj/D/Hw/gfw8fgB+PP4Afzj/5/8c/+f/HP/n/zx/5/4+H+f4fwfn4P8H5+D/H8P4/4/D8f+HgeH/wBgD/+A8B//9/7//////8="
     },
     {

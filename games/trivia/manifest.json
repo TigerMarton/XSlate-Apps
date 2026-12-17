@@ -1,16 +1,16 @@
 {
   "id": "trivia",
   "name": "TRIVIA",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "category": "game",
   "subcategory": "quiz",
   "abi": 1,
-  "min_firmware": "2.0.0",
+  "min_firmware": "2.1.0",
   "author": "XSlate",
-  "description": "Multiple-choice trivia across Science, History, Geography, Literature, and Tech with streak and high-score tracking.",
+  "description": "Full Trivia with Multiple Choice & Quizmaster modes, category & difficulty filters, live OpenTDB question sync over Wi-Fi, and offline bank.",
   "controls": ["touch", "buttons"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
+  "memory_kb": 512,
+  "permissions": ["storage", "network"],
   "entry": "app.wasm",
   "icon": "icon32.bin"
 }
