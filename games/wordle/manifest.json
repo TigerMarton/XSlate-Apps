@@ -1,7 +1,7 @@
 {
   "id": "wordle",
   "name": "WORDLE",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "category": "game",
   "subcategory": "word",
   "abi": 1,

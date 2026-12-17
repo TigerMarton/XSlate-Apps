@@ -7,7 +7,74 @@ import json
 import os
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
+
+KNOWN_IMPORTS = {
+    "xslate.gfx_screen_w", "xslate.gfx_screen_h", "xslate.gfx_clear", "xslate.gfx_pixel",
+    "xslate.gfx_line", "xslate.gfx_rect", "xslate.gfx_fill_rect", "xslate.gfx_header_band",
+    "xslate.gfx_commit", "xslate.gfx_text_w", "xslate.gfx_draw_caps_centered", "xslate.gfx_font_metric",
+    "xslate.input_was_pressed", "xslate.input_was_released", "xslate.input_is_pressed",
+    "xslate.input_was_tapped", "xslate.input_was_touch_down", "xslate.input_swallow_touch",
+    "xslate.fs_read", "xslate.fs_write",
+    "xslate.sys_millis", "xslate.sys_seed", "xslate.sys_is_eego_a4",
+    "xslate.sys_request_update", "xslate.sys_prevent_sleep", "xslate.sys_leave", "xslate.sys_log",
+    "xslate.net_is_connected", "xslate.net_last_status", "xslate.net_http_get",
+}
+
+
+def verify_wasm_imports(xapp_path: Path) -> None:
+    with zipfile.ZipFile(xapp_path) as zf:
+        wasm = zf.read("app.wasm")
+    pos = 8
+    bad = []
+    while pos < len(wasm):
+        sec_id = wasm[pos]; pos += 1
+        size = 0; shift = 0
+        while True:
+            b = wasm[pos]; pos += 1
+            size |= (b & 0x7F) << shift
+            if not (b & 0x80):
+                break
+            shift += 7
+        end = pos + size
+        if sec_id == 2:
+            cnt = 0; shift = 0
+            while True:
+                b = wasm[pos]; pos += 1
+                cnt |= (b & 0x7F) << shift
+                if not (b & 0x80):
+                    break
+                shift += 7
+            for _ in range(cnt):
+                mlen = wasm[pos]; pos += 1
+                mod = wasm[pos:pos + mlen].decode(); pos += mlen
+                nlen = wasm[pos]; pos += 1
+                name = wasm[pos:pos + nlen].decode(); pos += nlen
+                kind = wasm[pos]; pos += 1
+                if kind == 0:
+                    while wasm[pos] & 0x80:
+                        pos += 1
+                    pos += 1
+                elif kind == 1:
+                    pos += 3
+                elif kind == 2:
+                    flags = wasm[pos]; pos += 1
+                    while wasm[pos] & 0x80:
+                        pos += 1
+                    pos += 1
+                    if flags & 1:
+                        while wasm[pos] & 0x80:
+                            pos += 1
+                        pos += 1
+                elif kind == 3:
+                    pos += 2
+                sym = f"{mod}.{name}"
+                if sym not in KNOWN_IMPORTS:
+                    bad.append(sym)
+        pos = end
+    if bad:
+        raise RuntimeError(f"{xapp_path.name} has unsupported WASM imports: {bad}")
 
 ROOT = Path(__file__).resolve().parent.parent
 SDK_BUILD = ROOT / "sdk" / "build_xapp.sh"
@@ -33,6 +100,7 @@ for folder_name, expected_cat in (("games", "game"), ("apps", "app")):
         out_name = f"{pkg_id}-{ver}.xapp"
         out_path = DIST / out_name
         subprocess.run([str(SDK_BUILD), str(app_dir), str(out_path)], check=True)
+        verify_wasm_imports(out_path)
         raw = out_path.read_bytes()
         sha = hashlib.sha256(raw).hexdigest()
         icon_b64 = ""

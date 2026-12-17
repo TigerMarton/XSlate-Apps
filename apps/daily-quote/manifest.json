@@ -1,7 +1,7 @@
 {
   "id": "daily-quote",
   "name": "DAILY QUOTE",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "category": "app",
   "subcategory": "reading",
   "abi": 1,
