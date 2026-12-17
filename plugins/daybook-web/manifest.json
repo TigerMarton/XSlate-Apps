@@ -1,0 +1,12 @@
+{
+  "id": "daybook-web",
+  "name": "Daybook Web UI",
+  "title": "Daybook Calendar & Feeds",
+  "version": "1.0.0",
+  "category": "plugin",
+  "mount": "settings",
+  "description": "Browser companion for Daybook: paste Google/iCloud .ics feed URLs, add events & tasks, and import .ics files from your phone or PC.",
+  "author": "TigerMarton & XSlate Team",
+  "entry": "plugin.js",
+  "min_api": 1
+}

@@ -24,6 +24,7 @@ KNOWN_IMPORTS = {
     "xslate.sys_millis", "xslate.sys_seed", "xslate.sys_is_eego_a4",
     "xslate.sys_local_date", "xslate.sys_unix_time",
     "xslate.sys_request_update", "xslate.sys_prevent_sleep", "xslate.sys_leave", "xslate.sys_log",
+    "xslate.sys_has_plugin", "xslate.ui_keyboard_open", "xslate.ui_keyboard_poll",
     "xslate.net_is_connected", "xslate.net_last_status", "xslate.net_http_get", "xslate.net_download_file",
     "xslate.link_start", "xslate.link_update", "xslate.link_is_first", "xslate.link_peer_name",
     "xslate.link_send", "xslate.link_recv", "xslate.link_say", "xslate.link_take_say", "xslate.link_stop",
@@ -108,7 +109,23 @@ RELEASE_TAG = os.environ.get("XSLATE_APPS_TAG", "store-v1")
 DIST.mkdir(exist_ok=True)
 packages = []
 
-for folder_name, expected_cat in (("games", "game"), ("apps", "app")):
+def build_plugin_zip(plugin_dir: Path, out_path: Path) -> None:
+    """Create a deterministic .xapp zip for a browser/device plugin."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    if out_path.exists():
+        out_path.unlink()
+    with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for p in sorted(plugin_dir.iterdir()):
+            if not p.is_file() or p.name.startswith("."):
+                continue
+            zi = zipfile.ZipInfo(p.name, date_time=(2026, 1, 1, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            zi.external_attr = 0o644 << 16
+            zf.writestr(zi, p.read_bytes())
+    print(f"Built {out_path} ({out_path.stat().st_size} bytes plugin xapp)")
+
+
+for folder_name, expected_cat in (("games", "game"), ("apps", "app"), ("plugins", "plugin")):
     base = ROOT / folder_name
     if not base.is_dir():
         continue
@@ -122,8 +139,11 @@ for folder_name, expected_cat in (("games", "game"), ("apps", "app")):
         ver = m["version"]
         out_name = f"{pkg_id}-{ver}.xapp"
         out_path = DIST / out_name
-        subprocess.run([str(SDK_BUILD), str(app_dir), str(out_path)], check=True)
-        verify_wasm_imports(out_path, m.get("permissions", []))
+        if expected_cat == "plugin":
+            build_plugin_zip(app_dir, out_path)
+        else:
+            subprocess.run([str(SDK_BUILD), str(app_dir), str(out_path)], check=True)
+            verify_wasm_imports(out_path, m.get("permissions", []))
         raw = out_path.read_bytes()
         sha = hashlib.sha256(raw).hexdigest()
         icon_b64 = ""
@@ -132,14 +152,14 @@ for folder_name, expected_cat in (("games", "game"), ("apps", "app")):
             icon_bytes = icon_path.read_bytes()
             assert len(icon_bytes) == 128, f"{icon_path}: expected 128 bytes"
             icon_b64 = base64.b64encode(icon_bytes).decode("ascii")
-        packages.append({
+        entry = {
             "id": pkg_id,
             "name": m["name"],
             "category": m["category"],
             "subcategory": m.get("subcategory", ""),
             "version": ver,
             "abi": m.get("abi", 1),
-            "min_firmware": m.get("min_firmware", "2.0.0"),
+            "min_firmware": m.get("min_firmware", "2.2.0" if expected_cat == "plugin" else "2.0.0"),
             "author": m.get("author", "XSlate"),
             "summary": m.get("description", ""),
             "controls": m.get("controls", ["touch", "buttons"]),
@@ -148,7 +168,10 @@ for folder_name, expected_cat in (("games", "game"), ("apps", "app")):
             "sha256": sha,
             "download_url": f"https://github.com/{REPO}/releases/download/{RELEASE_TAG}/{out_name}",
             "icon_b64": icon_b64,
-        })
+        }
+        if m.get("recommended_plugins"):
+            entry["recommended_plugins"] = m["recommended_plugins"]
+        packages.append(entry)
 
 catalog = {
     "schema_version": 1,
@@ -157,6 +180,7 @@ catalog = {
     "categories": [
         {"id": "game", "label": "Games", "install_dir": "games", "shelf": "Games"},
         {"id": "app", "label": "Apps", "install_dir": "apps", "shelf": "Apps"},
+        {"id": "plugin", "label": "Plugins", "install_dir": "plugins", "shelf": "Plugins"},
     ],
     "packages": packages,
 }

@@ -119,3 +119,38 @@ Include `../../sdk/xslate_link.h` for the official CrossPlay `XSLATE_GAME_ID_*` 
   "icon": "icon32.bin"
 }
 ```
+
+
+## Built-In System Keyboard (`xslate_v1`, Firmware 2.2.0+)
+
+Apps can reuse XSlate's built-in multi-layout system keyboard (`KeyboardEntryActivity`) instead of building a custom keyboard:
+
+```c
+// Open modal keyboard: input_type = XSLATE_KB_TEXT (0), XSLATE_KB_PASSWORD (1), or XSLATE_KB_URL (2)
+ui_keyboard_open("NEW EVENT", "", 64, XSLATE_KB_TEXT);
+
+// Poll inside app_loop():
+char buf[128];
+int32_t res = ui_keyboard_poll(buf, sizeof(buf));
+if (res > 0) {
+  // Confirmed: buf contains null-terminated UTF-8 text
+} else if (res < 0) {
+  // User cancelled
+}
+```
+
+## Optional Companion Plugins (`category: "plugin"`, Firmware 2.2.0+)
+
+Plugins are optional browser/device add-ons stored under `plugins/<id>/` (`manifest.json`, `plugin.js`, `README.md`) and installed into `/.crosspoint/plugins/<id>/`.
+
+- An app may optionally reference Store plugins in its `manifest.json`:
+  ```json
+  "recommended_plugins": [
+    {
+      "id": "daybook-web",
+      "reason": "Manage events, tasks, and calendar feeds from your browser."
+    }
+  ]
+  ```
+- When a user installs an app with a recommended plugin, the App Store presents an explicit opt-in **`[INSTALL PLUGIN]` / `[NO THANKS]`** prompt.
+- Apps **must** function completely without any plugin and may check `sys_has_plugin("daybook-web")` to show optional helper hints.
