@@ -83,6 +83,12 @@ fi
 
 mkdir -p "$(dirname "$OUT_XAPP")"
 rm -f "$OUT_XAPP"
-(cd "$WORK_DIR" && zip -q -r "$OUT_XAPP" manifest.json app.wasm $([ -f icon32.bin ] && echo icon32.bin))
+# Deterministic ZIP metadata (fixed mtime + -X strips UID/GID/extra timestamps)
+# so unchanged packages keep identical SHA-256 hashes across catalog rebuilds.
+touch -t 202601010000.00 "$WORK_DIR/manifest.json" "$WORK_DIR/app.wasm"
+if [ -f "$WORK_DIR/icon32.bin" ]; then
+  touch -t 202601010000.00 "$WORK_DIR/icon32.bin"
+fi
+(cd "$WORK_DIR" && zip -q -X -r "$OUT_XAPP" manifest.json app.wasm $([ -f icon32.bin ] && echo icon32.bin))
 
 echo "Built $OUT_XAPP ($(stat -c%s "$WORK_DIR/app.wasm") bytes wasm, $(stat -c%s "$OUT_XAPP") bytes xapp)"
