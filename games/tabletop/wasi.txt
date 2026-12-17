@@ -18,4 +18,5 @@ ReversiBrain.cpp
 ReversiCore.cpp
 SantoriniBrain.cpp
 SantoriniCore.cpp
+SandboxCore.cpp
 main.cpp

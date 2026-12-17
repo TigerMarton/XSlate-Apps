@@ -1,9 +1,9 @@
 {
   "id": "tabletop",
   "name": "Tabletop",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "category": "game",
-  "description": "10-in-1 classic board game collection: Reversi, Mancala, Morris, Onitama, Liar's Dice, Dobutsu, Backgammon, Santorini, Quoridor & Dominoes with AI, Pass & Play, and LinkPlay.",
+  "description": "10-in-1 board games plus Tabletop Sandbox (Dice, Cards, Score Counters, Token Board) with AI, Pass & Play, and LinkPlay.",
   "author": "XSlate Team",
   "permissions": [
     "storage",

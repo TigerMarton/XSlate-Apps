@@ -1,4 +1,5 @@
 #include "tabletop_games_b.h"
+#include "tabletop_sandbox.h"
 
 namespace {
 
@@ -8,6 +9,7 @@ enum class Screen : uint8_t {
   Hub = 0,
   GameMenu,
   Playing,
+  Sandbox,
   Rules,
   Searching,
   Disconnected,
@@ -201,25 +203,28 @@ void pollLink() {
 
 void drawHub() {
   gfx_clear(0);
-  xui_draw_fitted_centered(XSLATE_FONT_HUGE, 20, 26, gW - 40, 80, "TABLETOP", 1);
-  char sub[40];
-  std::snprintf(sub, sizeof(sub), "10-IN-1 BOARD GAMES · PAGE %d/2", gHubPage + 1);
-  xui_draw_fitted_centered(XSLATE_FONT_TILE, 20, 110, gW - 40, 24, sub, 1);
-  gfx_fill_rect(24, 140, gW - 48, 2, 1);
+  xui_draw_fitted_centered(XSLATE_FONT_HUGE, 20, 18, gW - 40, 74, "TABLETOP", 1);
+  char sub[48];
+  std::snprintf(sub, sizeof(sub), "10 BOARD GAMES + SANDBOX · PAGE %d/2", gHubPage + 1);
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, 20, 96, gW - 40, 22, sub, 1);
+
+  // Prominent Tabletop Sandbox button at top of Hub
+  xui_draw_button(18, 124, gW - 36, 52, "TABLETOP SANDBOX (DICE / CARDS / BOARD)", 1, XSLATE_FONT_TILE);
 
   const int start = gHubPage * 5;
-  const int rowH = (gH - 236) / 5;
+  const int listTop = 186;
+  const int rowH = (gH - listTop - 82) / 5;
   for (int i = 0; i < 5; ++i) {
     const int gi = start + i;
-    const int ry = 152 + i * rowH;
-    gfx_fill_rect(18, ry, gW - 36, rowH - 10, 0);
-    gfx_rect(18, ry, gW - 36, rowH - 10, 2, 1);
-    xui_draw_fitted_centered(XSLATE_FONT_UI, 26, ry + 6, gW - 52, (rowH - 20) / 2, kGames[gi].name, 1);
-    xui_draw_fitted_centered(XSLATE_FONT_TILE, 26, ry + 6 + (rowH - 20) / 2, gW - 52, (rowH - 20) / 2,
+    const int ry = listTop + i * rowH;
+    gfx_fill_rect(18, ry, gW - 36, rowH - 8, 0);
+    gfx_rect(18, ry, gW - 36, rowH - 8, 2, 1);
+    xui_draw_fitted_centered(XSLATE_FONT_UI, 26, ry + 4, gW - 52, (rowH - 16) / 2, kGames[gi].name, 1);
+    xui_draw_fitted_centered(XSLATE_FONT_TILE, 26, ry + 4 + (rowH - 16) / 2, gW - 52, (rowH - 16) / 2,
                              kGames[gi].subtitle, 1);
   }
 
-  const int ny = gH - 72, bw = (gW - 44) / 2;
+  const int ny = gH - 70, bw = (gW - 44) / 2;
   xui_draw_button(18, ny, bw, 52, "< PAGE 1", gHubPage == 0 ? 1 : 0, XSLATE_FONT_UI);
   xui_draw_button(26 + bw, ny, bw, 52, "PAGE 2 >", gHubPage == 1 ? 1 : 0, XSLATE_FONT_UI);
 }
@@ -280,7 +285,7 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
     } else if (gScreen == Screen::Rules) {
       gScreen = gRulesBack;
       requestDraw(XSLATE_REFRESH_FULL);
-    } else if (gScreen == Screen::GameMenu) {
+    } else if (gScreen == Screen::GameMenu || gScreen == Screen::Sandbox) {
       gScreen = Screen::Hub;
       requestDraw(XSLATE_REFRESH_FULL);
     } else {
@@ -299,19 +304,28 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
   if (!input_was_tapped(&tx, &ty)) return;
 
   if (gScreen == Screen::Hub) {
+    if (hit(tx, ty, 18, 124, gW - 36, 52)) {
+      gScreen = Screen::Sandbox;
+      requestDraw(XSLATE_REFRESH_FULL);
+      return;
+    }
     const int start = gHubPage * 5;
-    const int rowH = (gH - 236) / 5;
+    const int listTop = 186;
+    const int rowH = (gH - listTop - 82) / 5;
     for (int i = 0; i < 5; ++i) {
-      if (hit(tx, ty, 18, 152 + i * rowH, gW - 36, rowH - 10)) {
+      if (hit(tx, ty, 18, listTop + i * rowH, gW - 36, rowH - 8)) {
         gCurGame = start + i;
         gScreen = Screen::GameMenu;
         requestDraw(XSLATE_REFRESH_FULL);
         return;
       }
     }
-    const int ny = gH - 72, bw = (gW - 44) / 2;
+    const int ny = gH - 70, bw = (gW - 44) / 2;
     if (hit(tx, ty, 18, ny, bw, 52) && gHubPage != 0) { gHubPage = 0; requestDraw(); }
     else if (hit(tx, ty, 26 + bw, ny, bw, 52) && gHubPage != 1) { gHubPage = 1; requestDraw(); }
+  } else if (gScreen == Screen::Sandbox) {
+    if (hit(tx, ty, 12, 10, 88, 38)) { gScreen = Screen::Hub; requestDraw(XSLATE_REFRESH_FULL); return; }
+    sbxTap(tx, ty);
   } else if (gScreen == Screen::GameMenu) {
     if (hit(tx, ty, 14, 14, 96, 40)) { gScreen = Screen::Hub; requestDraw(XSLATE_REFRESH_FULL); return; }
     const int bx = 48, bw = gW - 96, bh = 56, gap = 14;
@@ -400,6 +414,7 @@ XSLATE_EXPORT(app_render) void app_render(void) {
     case Screen::Hub: drawHub(); break;
     case Screen::GameMenu: drawGameMenu(); break;
     case Screen::Playing: drawCurrentGame(); break;
+    case Screen::Sandbox: sbxDraw(); break;
     case Screen::Rules: drawRules(); break;
     case Screen::Searching:
       gfx_clear(0);
