@@ -39,8 +39,10 @@ static std::string gResults;
 static int gTodayDay = -1;
 static int gArchivePage = 0;
 static int gMenuCursor = 0;
+static int gSyncStep = 0;  // 0=idle, 1=era1, 2=recent, 3=valid words, 4=today NYT
+static bool gSyncRenderedStep = false;
 static char gNotice[64] = "";
-static char gSyncStatus[96] = "READY TO SYNC NYT ARCHIVE";
+static char gSyncStatus[128] = "TAP SYNC NOW TO DOWNLOAD THE NYT ARCHIVE AND FULL DICTIONARY.";
 static uint32_t gRng = 0x574F5244u;
 
 static inline uint32_t rngNext() {
@@ -179,47 +181,65 @@ static void parseValidWordsFile(const char* tmpName) {
   fs_write(kWordsFile, gWords.data(), (int32_t)gWords.size());
 }
 
-static void runSync() {
+static void startSync() {
   if (!net_is_connected()) {
-    std::snprintf(gSyncStatus, sizeof(gSyncStatus), "WI-FI OFFLINE - CONNECT IN SETTINGS");
+    std::snprintf(gSyncStatus, sizeof(gSyncStatus), "WI-FI IS OFFLINE. CONNECT TO WI-FI IN SETTINGS FIRST.");
+    gSyncStep = 0;
     return;
   }
+  gSyncStep = 1;
+  gSyncRenderedStep = false;
+  std::snprintf(gSyncStatus, sizeof(gSyncStatus), "STEP 1/4: DOWNLOADING ERA 1 ARCHIVE...");
+}
 
-  int added = 0;
-  if (net_download_file(kEra1Url, "tmp_e1.txt") > 0) {
-    parseArchiveFileIntoAnswers("tmp_e1.txt");
-    added++;
-  }
-  if (net_download_file(kRecentUrl, "tmp_rec.txt") > 0) {
-    parseArchiveFileIntoAnswers("tmp_rec.txt");
-    added++;
-  }
-  if (gWords.empty() && net_download_file(kWordsUrl, "tmp_w.txt") > 0) {
-    parseValidWordsFile("tmp_w.txt");
-  }
-
-  // Also fetch today's NYT JSON if RTC is valid
-  int32_t dt[6] = {};
-  if (sys_local_date(dt) && dt[0] >= 2021) {
-    char url[96];
-    std::snprintf(url, sizeof(url), "https://www.nytimes.com/svc/wordle/v2/%04d-%02d-%02d.json", dt[0], dt[1], dt[2]);
-    char jsonBuf[1024];
-    int32_t n = net_http_get(url, jsonBuf, (int32_t)sizeof(jsonBuf));
-    if (n > 0) {
-      int day = -1;
-      char word[wordle::kLetters];
-      if (wordle::parseDailyJson(std::string(jsonBuf, (size_t)n), day, word)) {
-        wordle::putAnswer(gAnswers, day, word);
+static void stepSync() {
+  if (gSyncStep == 1) {
+    if (net_download_file(kEra1Url, "tmp_e1.txt") > 0) {
+      parseArchiveFileIntoAnswers("tmp_e1.txt");
+    }
+    gSyncStep = 2;
+    gSyncRenderedStep = false;
+    std::snprintf(gSyncStatus, sizeof(gSyncStatus), "STEP 2/4: DOWNLOADING RECENT SOLUTIONS...");
+  } else if (gSyncStep == 2) {
+    if (net_download_file(kRecentUrl, "tmp_rec.txt") > 0) {
+      parseArchiveFileIntoAnswers("tmp_rec.txt");
+    }
+    gSyncStep = 3;
+    gSyncRenderedStep = false;
+    std::snprintf(gSyncStatus, sizeof(gSyncStatus),
+                  gWords.empty() ? "STEP 3/4: DOWNLOADING 12,900 VALID WORDS..." : "STEP 3/4: WORD LIST ALREADY CACHED...");
+  } else if (gSyncStep == 3) {
+    if (gWords.empty() && net_download_file(kWordsUrl, "tmp_w.txt") > 0) {
+      parseValidWordsFile("tmp_w.txt");
+    }
+    gSyncStep = 4;
+    gSyncRenderedStep = false;
+    std::snprintf(gSyncStatus, sizeof(gSyncStatus), "STEP 4/4: FETCHING TODAY'S NYT PUZZLE...");
+  } else if (gSyncStep == 4) {
+    int32_t dt[6] = {};
+    if (sys_local_date(dt) && dt[0] >= 2021) {
+      char url[96];
+      std::snprintf(url, sizeof(url), "https://www.nytimes.com/svc/wordle/v2/%04d-%02d-%02d.json", dt[0], dt[1],
+                    dt[2]);
+      char jsonBuf[1024];
+      int32_t n = net_http_get(url, jsonBuf, (int32_t)sizeof(jsonBuf));
+      if (n > 0) {
+        int day = -1;
+        char word[wordle::kLetters];
+        if (wordle::parseDailyJson(std::string(jsonBuf, (size_t)n), day, word)) {
+          wordle::putAnswer(gAnswers, day, word);
+        }
       }
     }
+    if (!gAnswers.empty()) {
+      fs_write(kAnswersFile, gAnswers.data(), (int32_t)gAnswers.size());
+    }
+    detectToday();
+    gSyncStep = 0;
+    gSyncRenderedStep = false;
+    std::snprintf(gSyncStatus, sizeof(gSyncStatus), "SYNC COMPLETE! %d PUZZLES AND %u VALID WORDS READY.",
+                  wordle::lastKnownDay(gAnswers) + 1, (unsigned)(gWords.size() / 5));
   }
-
-  if (!gAnswers.empty()) {
-    fs_write(kAnswersFile, gAnswers.data(), (int32_t)gAnswers.size());
-  }
-  detectToday();
-  std::snprintf(gSyncStatus, sizeof(gSyncStatus), "SYNCED %d DAYS, %u VALID WORDS",
-                wordle::lastKnownDay(gAnswers) + 1, (unsigned)(gWords.size() / 5));
 }
 
 static bool checkValidWord(void*, const char* word) {
@@ -504,6 +524,34 @@ static void renderRules() {
   gfx_commit(XSLATE_REFRESH_FAST);
 }
 
+static void drawWrappedCentered(int32_t x, int32_t y, int32_t maxW, int32_t lineH, int32_t font, const char* text) {
+  char line[96];
+  size_t pos = 0;
+  int32_t curY = y;
+  int lines = 0;
+  while (text[pos] && lines < 5) {
+    while (text[pos] == ' ') ++pos;
+    if (!text[pos]) break;
+    size_t len = 0, lastSpace = 0;
+    while (text[pos + len] && len + 1 < sizeof(line)) {
+      line[len] = text[pos + len];
+      line[len + 1] = '\0';
+      if (text[pos + len] == ' ') lastSpace = len;
+      if (gfx_text_w(font, line) > maxW) {
+        if (lastSpace > 0) len = lastSpace;
+        break;
+      }
+      ++len;
+    }
+    line[len] = '\0';
+    int32_t lw = gfx_text_w(font, line);
+    gfx_draw_caps_centered(font, x + (maxW - lw) / 2, curY, lineH, line, 1);
+    curY += lineH;
+    pos += len;
+    lines++;
+  }
+}
+
 static void renderSync() {
   int32_t sw = gfx_screen_w();
   int32_t sh = gfx_screen_h();
@@ -514,15 +562,29 @@ static void renderSync() {
   gfx_clear(0);
   gfx_header_band("SYNC NYT ARCHIVE");
 
-  gfx_rect(m, top + 40, full, 200, 3, 1);
-  int32_t sw2 = gfx_text_w(XSLATE_FONT_UI, gSyncStatus);
-  gfx_draw_caps_centered(XSLATE_FONT_UI, (sw - sw2) / 2, top + 110, 40, gSyncStatus, 1);
+  int32_t cardY = top + 36;
+  int32_t cardH = 260;
+  gfx_rect(m, cardY, full, cardH, 3, 1);
+
+  drawWrappedCentered(m + 20, cardY + 34, full - 40, 36, XSLATE_FONT_UI, gSyncStatus);
+
+  // Progress bar inside card
+  int32_t barX = m + 28;
+  int32_t barW = full - 56;
+  int32_t barY = cardY + cardH - 64;
+  int32_t barH = 28;
+  gfx_rect(barX, barY, barW, barH, 2, 1);
+  int pct = (gSyncStep == 0) ? (wordle::lastKnownDay(gAnswers) >= 0 ? 100 : 0) : ((gSyncStep - 1) * 25 + 10);
+  if (pct > 0) {
+    gfx_fill_rect(barX + 3, barY + 3, ((barW - 6) * pct) / 100, barH - 6, 1);
+  }
 
   int32_t btnY = sh - m - 52;
   int32_t half = (full - 12) / 2;
-  drawButton(m, btnY, half, 52, "SYNC NOW", true);
+  drawButton(m, btnY, half, 52, gSyncStep > 0 ? "SYNCING..." : "SYNC NOW", gSyncStep == 0);
   drawButton(m + half + 12, btnY, half, 52, "BACK", false);
   gfx_commit(XSLATE_REFRESH_FAST);
+  if (gSyncStep > 0) gSyncRenderedStep = true;
 }
 
 }  // namespace
@@ -539,11 +601,18 @@ XSLATE_EXPORT(app_init) void app_init(void) {
 }
 
 XSLATE_EXPORT(app_loop) void app_loop(void) {
+  if (gScreen == Screen::Sync && gSyncStep > 0 && gSyncRenderedStep) {
+    stepSync();
+    sys_request_update();
+    return;
+  }
+
   if (input_was_pressed(XSLATE_BTN_BACK)) {
     if (gScreen == Screen::Menu) {
       sys_leave();
       return;
     }
+    gSyncStep = 0;
     gScreen = Screen::Menu;
     sys_request_update();
     return;
@@ -647,9 +716,10 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
     } else if (gScreen == Screen::Sync) {
       int32_t half = (full - 12) / 2;
       if (ty >= btnY) {
-        if (tx < m + half) {
-          runSync();
-        } else {
+        if (tx < m + half && gSyncStep == 0) {
+          startSync();
+        } else if (tx >= m + half) {
+          gSyncStep = 0;
           gScreen = Screen::Menu;
         }
         dirty = true;
