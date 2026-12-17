@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-17T05:49:55Z",
+  "updated_at": "2026-12-17T06:03:03Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -17,6 +17,50 @@
     }
   ],
   "packages": [
+    {
+      "id": "connect-four",
+      "name": "CONNECT FOUR",
+      "category": "game",
+      "subcategory": "board",
+      "version": "1.0.0",
+      "abi": 1,
+      "min_firmware": "2.0.0",
+      "author": "XSlate",
+      "summary": "Classic 7x6 disc-dropping strategy game against a smart minimax AI or 2-player pass-and-play.",
+      "controls": [
+        "touch",
+        "buttons"
+      ],
+      "permissions": [
+        "storage"
+      ],
+      "size_bytes": 4017,
+      "sha256": "ec71eb234b81a0193a7c2149632961288bd70140e50bfe32b3cc6503568c6823",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/connect-four-1.0.0.xapp",
+      "icon_b64": "/////////+////+D////g////wH///+D////g////+///+////+D////g////wH///+D////g////+////f////B////wf///4D////B////wf////f////////7////4P///+D////Af///4P///+D////7//////////////8="
+    },
+    {
+      "id": "knucklebones",
+      "name": "KNUCKLEBONES",
+      "category": "game",
+      "subcategory": "dice",
+      "version": "1.0.0",
+      "abi": 1,
+      "min_firmware": "2.0.0",
+      "author": "XSlate",
+      "summary": "Fast 3x3 dice-duel game vs AI. Stack matching dice in a column to multiply points and smash opponent dice.",
+      "controls": [
+        "touch",
+        "buttons"
+      ],
+      "permissions": [
+        "storage"
+      ],
+      "size_bytes": 3649,
+      "sha256": "ec38b2ef562d53fb18caa665d6dacd0d4d3f443b034142e5afb90306355067df",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/knucklebones-1.0.0.xapp",
+      "icon_b64": "////////////////8AAAD+AAAAfj///H5///5+f//+fn///n59/75+eP8efnz/Pn5///5+f//+fn///n5/5/5+f+f+fn///n5///5+f//+fnz/Pn54/x5+ff++fn///n5///5+f//+fj///H4AAAB/AAAA////////////////8="
+    },
     {
       "id": "pipkin-lift",
       "name": "PIPKIN LIFT",
@@ -36,9 +80,52 @@
         "prevent_sleep"
       ],
       "size_bytes": 10559,
-      "sha256": "be13638b08d43f90cc3c6b0d77bf8b28907968af7e2333f63e1dc1284d6de37c",
+      "sha256": "9b7817bada2dd7d70f5dc15b619aa1d8db370cc4b2b4aaddb97fefba0a689107",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/pipkin-lift-1.0.1.xapp",
       "icon_b64": "/////////////n////w////4H///8A///+AH///+f////n////5///gAAB/4AAAf+AAAH/j+fx/4/n8f+P5/H/jGYx/4xmMf+MZjH/jGYx/4/n8f+P5/H/j+fx/4/n8f+P5/H/j+fx/4/n8f+AAAH/gAAB/gAAAH4AAAB/////8="
+    },
+    {
+      "id": "sudoku",
+      "name": "SUDOKU",
+      "category": "game",
+      "subcategory": "puzzle",
+      "version": "1.0.0",
+      "abi": 1,
+      "min_firmware": "2.0.0",
+      "author": "XSlate",
+      "summary": "Classic 9x9 Sudoku puzzle with randomized valid boards, conflict detection, number pad, and solved counter.",
+      "controls": [
+        "touch",
+        "buttons"
+      ],
+      "permissions": [
+        "storage"
+      ],
+      "size_bytes": 3264,
+      "sha256": "a7fdf99818c10f3e4497497ddd5fe2188b7e7482f072ca7137db5d50ab8bc088",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/sudoku-1.0.0.xapp",
+      "icon_b64": "//////////////////Pz///x8f//8/P///Pz///z8///8/P//+Pj///j4//wAAAP8AAAD//j4///5+f//+fn///n5///5+f//8fH//AAAA/wAAAP/8fH///Hx///z8///8/P///Pz///z8///4+P///Pz/////////////////8="
+    },
+    {
+      "id": "wordle",
+      "name": "WORDLE",
+      "category": "game",
+      "subcategory": "word",
+      "version": "1.0.0",
+      "abi": 1,
+      "min_firmware": "2.0.0",
+      "author": "XSlate",
+      "summary": "5-letter word guessing puzzle with on-screen QWERTY keyboard, crisp e-ink tile feedback, and win streak.",
+      "controls": [
+        "touch"
+      ],
+      "permissions": [
+        "storage"
+      ],
+      "size_bytes": 4159,
+      "sha256": "69d223cee7889431e6a04712279f0cc1ecf7e2af019a66f4d28349b8efa35241",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/wordle-1.0.0.xapp",
+      "icon_b64": "///////////////////////+f////D////w////4H///+B////GP///xj///48f//+PH///H4///x+P//4AB//+AAf//D/D//x/4//4//H/+P/x//n/+f//////////z////4///+8P///GH///wD///+B////w///////////8="
     },
     {
       "id": "xapp-demo",
@@ -58,9 +145,31 @@
         "storage"
       ],
       "size_bytes": 1800,
-      "sha256": "1b144de3f1256dbeaae799963eb0f9ce9a0dcbb15d67ffa896f284d54eb24be1",
+      "sha256": "b106d551cf05f72f9dfff5ac17124faa344e4da6c468789fa31da18fc7384361",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/xapp-demo-1.0.0.xapp",
       "icon_b64": ""
+    },
+    {
+      "id": "yahtzee",
+      "name": "YAHTZEE",
+      "category": "game",
+      "subcategory": "dice",
+      "version": "1.0.0",
+      "abi": 1,
+      "min_firmware": "2.0.0",
+      "author": "XSlate",
+      "summary": "Classic 13-round Yahtzee with 5 holdable dice, 3 rolls per turn, upper-section bonus, and high score.",
+      "controls": [
+        "touch",
+        "buttons"
+      ],
+      "permissions": [
+        "storage"
+      ],
+      "size_bytes": 3904,
+      "sha256": "3b6e98ed21548d5332ce716a7009c6965fbadb8cb756672171e2f076095a8605",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/yahtzee-1.0.0.xapp",
+      "icon_b64": "///////////gAAAH4AAAB+f//+fn///n5///5+f/4CfkAOAn5ADgJ+f/4Cfn///n5///5+f//+fn/+An5ADgJ+QA4Cfn/+An5///5+f//+fn///n5//gJ+QA76fkAO+n5//gJ+f//+fn///n5///5+AAAAfgAAAH//////////8="
     },
     {
       "id": "unit-converter",
@@ -80,7 +189,7 @@
         "storage"
       ],
       "size_bytes": 3163,
-      "sha256": "3c4070d64e355a9f4457a9ad68f4fe684f7935d17b3952316f4d62b1b71416d9",
+      "sha256": "fdbfa1f4d7851bb069a786a819e1327e84717f99f368d2d48f4b30e7a4322837",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/unit-converter-1.0.0.xapp",
       "icon_b64": "//////8AAP/4AAAf+AAAH/H//4/x//+P8f//j/HAA4/xwAOP8f//j/H//4/x//+P8c5zj/GOcY/x3/uP8f//j/H//4/x3/uP8Y5xj/HOcY/x//GP8f/xj/H/8Y/xznGP8c5zj/H//4/x//+P8f//j/gAAB/4AAAf/wAA//////8="
     }

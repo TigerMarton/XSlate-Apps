@@ -1,0 +1,16 @@
+{
+  "id": "wordle",
+  "name": "WORDLE",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "word",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "5-letter word guessing puzzle with on-screen QWERTY keyboard, crisp e-ink tile feedback, and win streak.",
+  "controls": ["touch"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}

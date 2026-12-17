@@ -1,0 +1,16 @@
+{
+  "id": "sudoku",
+  "name": "SUDOKU",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "puzzle",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Classic 9x9 Sudoku puzzle with randomized valid boards, conflict detection, number pad, and solved counter.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}

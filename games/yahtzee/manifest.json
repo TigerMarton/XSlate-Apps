@@ -1,0 +1,16 @@
+{
+  "id": "yahtzee",
+  "name": "YAHTZEE",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "dice",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Classic 13-round Yahtzee with 5 holdable dice, 3 rolls per turn, upper-section bonus, and high score.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}

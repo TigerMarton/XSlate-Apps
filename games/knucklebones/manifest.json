@@ -1,0 +1,16 @@
+{
+  "id": "knucklebones",
+  "name": "KNUCKLEBONES",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "dice",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Fast 3x3 dice-duel game vs AI. Stack matching dice in a column to multiply points and smash opponent dice.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}
