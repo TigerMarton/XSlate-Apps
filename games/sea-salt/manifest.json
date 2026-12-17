@@ -1,16 +1,16 @@
 {
   "id": "sea-salt",
   "name": "SEA SALT",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "category": "game",
-  "subcategory": "cards",
+  "subcategory": "card",
   "abi": 1,
-  "min_firmware": "2.0.0",
+  "min_firmware": "2.1.0",
   "author": "XSlate",
-  "description": "Ocean-themed hand-building and duo-combo card game vs AI. Collect pairs, trigger bonuses, and call Stop at 7+ points to race to 30.",
+  "description": "Full Sea Salt & Paper with CrossPlay Beachcomber/Navigator AI, Duo powers, Stop/Last Chance betting, 4-Mermaid win, and CrossPlay-compatible PLAY NEARBY.",
   "controls": ["touch", "buttons"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
+  "memory_kb": 512,
+  "permissions": ["storage", "nearby"],
   "entry": "app.wasm",
   "icon": "icon32.bin"
 }

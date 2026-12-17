@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-17T20:53:00Z",
+  "updated_at": "2026-12-17T21:08:57Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -224,22 +224,23 @@
       "id": "jaipur",
       "name": "JAIPUR",
       "category": "game",
-      "subcategory": "cards",
-      "version": "1.0.0",
+      "subcategory": "card",
+      "version": "2.0.0",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.1.0",
       "author": "XSlate",
-      "summary": "Fast-paced 2-player market trading card game vs AI. Collect goods, trade with camels, and sell sets for high-value tokens.",
+      "summary": "Full Jaipur best-of-3 trading card game with CrossPlay Merchant/Maharaja AI, all 4 actions, bonus tokens, and CrossPlay-compatible PLAY NEARBY.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [
-        "storage"
+        "storage",
+        "nearby"
       ],
-      "size_bytes": 5733,
-      "sha256": "2855cbbd84f1171ee8049fd7d337aecfa41c940192450e52d6bcc4a2c40487d5",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/jaipur-1.0.0.xapp",
+      "size_bytes": 17757,
+      "sha256": "0372617e58184cbebf2f2f89739d8db72a520ee58a5c7318c410a9ac8fd6b196",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/jaipur-2.0.0.xapp",
       "icon_b64": "/////////////////gAAf/wAAD/4cY4f+PPPH/Hjx4/j5+fHx8fj48fH4+OAAAABgAAAAcfH4+PHx+Pj48fjx/Hn54/w48cP+OPHH/xzzj/+MYx//hGIf/8ZmP//iBH//8AD///AA///4Af///AP///wD///+B////5///////8="
     },
     {
@@ -336,22 +337,23 @@
       "id": "sea-salt",
       "name": "SEA SALT",
       "category": "game",
-      "subcategory": "cards",
-      "version": "1.0.0",
+      "subcategory": "card",
+      "version": "2.0.0",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.1.0",
       "author": "XSlate",
-      "summary": "Ocean-themed hand-building and duo-combo card game vs AI. Collect pairs, trigger bonuses, and call Stop at 7+ points to race to 30.",
+      "summary": "Full Sea Salt & Paper with CrossPlay Beachcomber/Navigator AI, Duo powers, Stop/Last Chance betting, 4-Mermaid win, and CrossPlay-compatible PLAY NEARBY.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [
-        "storage"
+        "storage",
+        "nearby"
       ],
-      "size_bytes": 4941,
-      "sha256": "8b4b0a4894f45d57637219dc18feeb612db67397154a96a51998588747b9fc5c",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/sea-salt-1.0.0.xapp",
+      "size_bytes": 18194,
+      "sha256": "94ea3a89a7e7756b6bae0a02c0b6c6eb15b7b2770d400085a77e210f518250ca",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/sea-salt-2.0.0.xapp",
       "icon_b64": "//////////////////4AH//+AA///h+P+P4fD/B+Hh/wPgw/8R4Af/GOQP/xxmH/8eBj//Hwcf/x+HH/8fw4//H+PP/x/xx/+P+OP/x/xj/+P+Mf+A/xH+AP+I/gB/wP4+P+B+Hx/wfw8H8P+AAAD/4AAB////////////////8="
     },
     {
@@ -400,24 +402,25 @@
     },
     {
       "id": "toy-battle",
-      "name": "TOY BATTLE",
+      "name": "Toy Battle",
       "category": "game",
-      "subcategory": "strategy",
-      "version": "1.0.0",
+      "subcategory": "",
+      "version": "2.0.0",
       "abi": 1,
       "min_firmware": "2.0.0",
-      "author": "XSlate",
-      "summary": "Tactical 3-lane tabletop skirmish vs AI. Spend rising energy to deploy Scouts, Knights, Archers, Tanks, Wizards, and Cannons.",
+      "author": "XSlate Team",
+      "summary": "Tactical troop deployment across 9 terrains with CrossPlay AI, Pass & Play, and LinkPlay.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [
-        "storage"
+        "storage",
+        "nearby"
       ],
-      "size_bytes": 4387,
-      "sha256": "308a643bd654ba0711c6e2fb41eddd3259d48f4425f3db37c1e51a845e79dcaf",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/toy-battle-1.0.0.xapp",
+      "size_bytes": 28154,
+      "sha256": "5b01b3c8017c8dcd411f915d27d2a4f62335800e42692aac34f242fcb124d029",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/toy-battle-2.0.0.xapp",
       "icon_b64": "/////////n////gf///wD///48f//+PH///n5///4+f//8PH//+AD//+AA/4GDw/8AB//+GB///jx///5+f//+fn///jx///4YH///AAf//4GDw///4AD///gA///8PH///j5///5+f//+PH///jx///8A////gf///+f/////8="
     },
     {

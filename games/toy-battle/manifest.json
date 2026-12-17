@@ -1,16 +1,14 @@
 {
   "id": "toy-battle",
-  "name": "TOY BATTLE",
-  "version": "1.0.0",
+  "name": "Toy Battle",
+  "version": "2.0.0",
   "category": "game",
-  "subcategory": "strategy",
-  "abi": 1,
-  "min_firmware": "2.0.0",
-  "author": "XSlate",
-  "description": "Tactical 3-lane tabletop skirmish vs AI. Spend rising energy to deploy Scouts, Knights, Archers, Tanks, Wizards, and Cannons.",
-  "controls": ["touch", "buttons"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
-  "entry": "app.wasm",
-  "icon": "icon32.bin"
+  "description": "Tactical troop deployment across 9 terrains with CrossPlay AI, Pass & Play, and LinkPlay.",
+  "author": "XSlate Team",
+  "permissions": [
+    "storage",
+    "nearby"
+  ],
+  "memory_kb": 512,
+  "min_api": 1
 }

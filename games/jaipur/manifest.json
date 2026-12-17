@@ -1,16 +1,16 @@
 {
   "id": "jaipur",
   "name": "JAIPUR",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "category": "game",
-  "subcategory": "cards",
+  "subcategory": "card",
   "abi": 1,
-  "min_firmware": "2.0.0",
+  "min_firmware": "2.1.0",
   "author": "XSlate",
-  "description": "Fast-paced 2-player market trading card game vs AI. Collect goods, trade with camels, and sell sets for high-value tokens.",
+  "description": "Full Jaipur best-of-3 trading card game with CrossPlay Merchant/Maharaja AI, all 4 actions, bonus tokens, and CrossPlay-compatible PLAY NEARBY.",
   "controls": ["touch", "buttons"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
+  "memory_kb": 512,
+  "permissions": ["storage", "nearby"],
   "entry": "app.wasm",
   "icon": "icon32.bin"
 }
