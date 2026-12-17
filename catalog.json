@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-17T22:09:52Z",
+  "updated_at": "2026-12-17T22:18:49Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -382,24 +382,25 @@
     },
     {
       "id": "tabletop",
-      "name": "TABLETOP",
+      "name": "Tabletop",
       "category": "game",
-      "subcategory": "utility",
-      "version": "1.0.0",
+      "subcategory": "",
+      "version": "2.0.0",
       "abi": 1,
       "min_firmware": "2.0.0",
-      "author": "XSlate",
-      "summary": "Tabletop gaming toolkit: multi-dice roller (d4-d100) with roll history, coin flip, and 2-to-4 player life/score counter.",
+      "author": "XSlate Team",
+      "summary": "10-in-1 classic board game collection: Reversi, Mancala, Morris, Onitama, Liar's Dice, Dobutsu, Backgammon, Santorini, Quoridor & Dominoes with AI, Pass & Play, and LinkPlay.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [
-        "storage"
+        "storage",
+        "nearby"
       ],
-      "size_bytes": 4567,
-      "sha256": "4c0cce4c01bf23f6b794519ad21aece265d50985333d5b30a5ec9cf3360cde25",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/tabletop-1.0.0.xapp",
+      "size_bytes": 42941,
+      "sha256": "471e93c061d8ec03413c8aed2f684ad89231b4e4dd0c8282e058cdb8f401ade5",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/tabletop-2.0.0.xapp",
       "icon_b64": "////////7////4H///8A///+GH///Dw///h+H//w5w//8eeH////w////+P///5z8AA+c8AAH+PAAA/Dz/+Ph4//jw+P+44fj/GOP4/zjn+P/4//j/+P/4//j/+Of4//jn+P/4//j/+P/4//z/+P/8AAH//gAB//+AD///////8="
     },
     {

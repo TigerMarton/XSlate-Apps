@@ -1,16 +1,14 @@
 {
   "id": "tabletop",
-  "name": "TABLETOP",
-  "version": "1.0.0",
+  "name": "Tabletop",
+  "version": "2.0.0",
   "category": "game",
-  "subcategory": "utility",
-  "abi": 1,
-  "min_firmware": "2.0.0",
-  "author": "XSlate",
-  "description": "Tabletop gaming toolkit: multi-dice roller (d4-d100) with roll history, coin flip, and 2-to-4 player life/score counter.",
-  "controls": ["touch", "buttons"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
-  "entry": "app.wasm",
-  "icon": "icon32.bin"
+  "description": "10-in-1 classic board game collection: Reversi, Mancala, Morris, Onitama, Liar's Dice, Dobutsu, Backgammon, Santorini, Quoridor & Dominoes with AI, Pass & Play, and LinkPlay.",
+  "author": "XSlate Team",
+  "permissions": [
+    "storage",
+    "nearby"
+  ],
+  "memory_kb": 512,
+  "min_api": 1
 }
