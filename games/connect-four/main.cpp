@@ -1,5 +1,6 @@
 #include "../../sdk/xslate_api.h"
 #include "../../sdk/xslate_fmt.h"
+#include "../../sdk/xslate_ui.h"
 
 namespace {
 
@@ -254,14 +255,7 @@ static void playCol(int col) {
 
 static void drawButton(int32_t x, int32_t y, int32_t w, int32_t h, const char* label, bool inv,
                        int32_t font = XSLATE_FONT_UI) {
-  if (inv) {
-    gfx_fill_rect(x, y, w, h, 1);
-  } else {
-    gfx_fill_rect(x, y, w, h, 0);
-    gfx_rect(x, y, w, h, 2, 1);
-  }
-  int32_t tw = gfx_text_w(font, label);
-  gfx_draw_caps_centered(font, x + (w - tw) / 2, y, h, label, inv ? 0 : 1);
+  xui_draw_button(x, y, w, h, label, inv ? 1 : 0, font);
 }
 
 static void renderMenu() {
@@ -281,8 +275,7 @@ static void renderMenu() {
   p = x_append_int(rec, p, sizeof(rec), (int32_t)gSave.p2Wins, 0);
   p = x_append_str(rec, p, sizeof(rec), "  DRAW:");
   x_append_int(rec, p, sizeof(rec), (int32_t)gSave.draws, 0);
-  int32_t rw = gfx_text_w(XSLATE_FONT_TILE, rec);
-  gfx_draw_caps_centered(XSLATE_FONT_TILE, (sw - rw) / 2, top + 6, 24, rec, 1);
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, m, top + 6, full, 24, rec, 1);
 
   char aiLbl[32];
   size_t ap = x_append_str(aiLbl, 0, sizeof(aiLbl), "AI LEVEL: ");
@@ -309,13 +302,10 @@ static void renderPlay() {
   gfx_header_band(gMode == MODE_NEARBY ? "CONNECT FOUR - NEARBY" : (gMode == MODE_2P ? "CONNECT FOUR - 2P" : "CONNECT FOUR - AI"));
 
   if (gMode == MODE_NEARBY && gLinkPhase == 1) {
-    gfx_rect(m, top + 80, full, 220, 3, 1);
-    const char* t1 = "SEARCHING FOR NEARBY PLAYER...";
-    int32_t w1 = gfx_text_w(XSLATE_FONT_UI, t1);
-    gfx_draw_caps_centered(XSLATE_FONT_UI, (sw - w1) / 2, top + 140, 36, t1, 1);
-    const char* t2 = "OPEN CONNECT FOUR -> PLAY NEARBY ON OTHER XSLATE";
-    int32_t w2 = gfx_text_w(XSLATE_FONT_TILE, t2);
-    gfx_draw_caps_centered(XSLATE_FONT_TILE, (sw - w2) / 2, top + 200, 28, t2, 1);
+    gfx_rect(m, top + 60, full, 260, 3, 1);
+    xui_draw_wrapped(XSLATE_FONT_UI, m + 16, top + 84, full - 32, 96, "SEARCHING FOR NEARBY PLAYER...", 1, 1);
+    xui_draw_wrapped(XSLATE_FONT_TILE, m + 16, top + 190, full - 32, 108,
+                     "OPEN CONNECT FOUR -> PLAY NEARBY ON ANOTHER XSLATE DEVICE.", 1, 1);
     drawButton(m, sh - m - 52, full, 52, "CANCEL", true);
     gfx_commit(XSLATE_REFRESH_FAST);
     return;
@@ -336,8 +326,7 @@ static void renderPlay() {
   } else {
     x_append_str(status, 0, sizeof(status), gTurn == 1 ? "BLACK TURN - TAP A COLUMN" : "WHITE TURN - TAP A COLUMN");
   }
-  int32_t sw2 = gfx_text_w(XSLATE_FONT_UI, status);
-  gfx_draw_caps_centered(XSLATE_FONT_UI, (sw - sw2) / 2, top + 10, 28, status, 1);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, m, top + 10, full, 28, status, 1);
 
   int32_t btnH = 52;
   int32_t btnY = sh - m - btnH;
@@ -381,19 +370,11 @@ static void renderRules() {
 
   gfx_clear(0);
   gfx_header_band("CONNECT FOUR RULES");
-  static const char* kLines[] = {
-      "DROP DISCS INTO ANY OF THE 7 COLUMNS.",
-      "FIRST PLAYER TO CONNECT 4 IN A ROW",
-      "(HORIZONTAL, VERTICAL, OR DIAGONAL) WINS.",
-      "",
-      "PLAY NEARBY CONNECTS TWO XSLATE DEVICES",
-      "DIRECTLY OVER ESP-NOW WITH NO WI-FI NEEDED.",
-  };
-  int32_t y = top + 30;
-  for (int i = 0; i < 6; ++i) {
-    if (kLines[i][0]) gfx_draw_caps_centered(XSLATE_FONT_TILE, m, y, 32, kLines[i], 1);
-    y += 40;
-  }
+  static const char* kRulesText =
+      "DROP DISCS INTO ANY OF THE 7 COLUMNS.\n"
+      "FIRST PLAYER TO CONNECT 4 IN A ROW (HORIZONTAL, VERTICAL, OR DIAGONAL) WINS.\n\n"
+      "PLAY NEARBY CONNECTS TWO XSLATE DEVICES DIRECTLY OVER ESP-NOW WITH NO WI-FI NEEDED.";
+  xui_draw_wrapped(XSLATE_FONT_TILE, m, top + 24, full, sh - m - 76 - (top + 24), kRulesText, 1, 0);
   drawButton(m, sh - m - 52, full, 52, "BACK", true);
   gfx_commit(XSLATE_REFRESH_FAST);
 }

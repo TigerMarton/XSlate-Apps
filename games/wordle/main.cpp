@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "../../sdk/xslate_api.h"
+#include "../../sdk/xslate_ui.h"
 #include "WordleCore.h"
 
 namespace {
@@ -276,14 +277,7 @@ static void submitRow() {
 
 static void drawButton(int32_t x, int32_t y, int32_t w, int32_t h, const char* label, bool inv,
                        int32_t font = XSLATE_FONT_UI) {
-  if (inv) {
-    gfx_fill_rect(x, y, w, h, 1);
-  } else {
-    gfx_fill_rect(x, y, w, h, 0);
-    gfx_rect(x, y, w, h, 2, 1);
-  }
-  int32_t tw = gfx_text_w(font, label);
-  gfx_draw_caps_centered(font, x + (w - tw) / 2, y, h, label, inv ? 0 : 1);
+  xui_draw_button(x, y, w, h, label, inv ? 1 : 0, font);
 }
 
 static const char* kKbRows[3] = {"QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
@@ -305,8 +299,7 @@ static void renderMenu() {
   } else {
     std::snprintf(sub, sizeof(sub), "OFFLINE PACK (%d WORDS) - SYNC FOR NYT", kNumBuiltin);
   }
-  int32_t stw = gfx_text_w(XSLATE_FONT_TILE, sub);
-  gfx_draw_caps_centered(XSLATE_FONT_TILE, (sw - stw) / 2, top + 6, 24, sub, 1);
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, m, top + 6, full, 24, sub, 1);
 
   static const char* kItems[6] = {"TODAY'S PUZZLE", "ARCHIVE", "RANDOM PUZZLE", "STATISTICS", "SYNC NYT ARCHIVE", "RULES"};
   int32_t rowH = 66;
@@ -334,8 +327,7 @@ static void renderPlay() {
   gfx_header_band(hdr);
 
   if (gNotice[0]) {
-    int32_t nw = gfx_text_w(XSLATE_FONT_UI, gNotice);
-    gfx_draw_caps_centered(XSLATE_FONT_UI, (sw - nw) / 2, top + 4, 26, gNotice, 1);
+    xui_draw_fitted_centered(XSLATE_FONT_UI, m, top + 4, full, 26, gNotice, 1);
   }
 
   // 6x5 Board
@@ -374,8 +366,7 @@ static void renderPlay() {
       }
 
       if (ch[0]) {
-        int32_t tw = gfx_text_w(XSLATE_FONT_LARGE, ch);
-        gfx_draw_caps_centered(XSLATE_FONT_LARGE, x + (cell - tw) / 2, y, cell, ch, mk != wordle::Mark::Correct);
+        xui_draw_fitted_centered(XSLATE_FONT_LARGE, x, y, cell, cell, ch, mk != wordle::Mark::Correct);
       }
     }
   }
@@ -469,8 +460,7 @@ static void renderStats() {
 
   char summary[80];
   std::snprintf(summary, sizeof(summary), "PLAYED: %d   WIN: %d%%   STREAK: %d", st.played, pct, st.streak);
-  int32_t sw2 = gfx_text_w(XSLATE_FONT_UI, summary);
-  gfx_draw_caps_centered(XSLATE_FONT_UI, (sw - sw2) / 2, top + 20, 32, summary, 1);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, m, top + 20, full, 32, summary, 1);
 
   int maxW = 1;
   for (int i = 0; i < wordle::kRows; ++i) maxW = std::max(maxW, st.wins[i]);
@@ -503,53 +493,17 @@ static void renderRules() {
   gfx_clear(0);
   gfx_header_band("WORDLE RULES");
 
-  static const char* kLines[] = {
-      "GUESS THE 5-LETTER WORD IN 6 TRIES.",
-      "",
-      "SOLID BLACK TILE: RIGHT LETTER, RIGHT SPOT.",
-      "DOUBLE BORDER TILE: RIGHT LETTER, WRONG SPOT.",
-      "CROSSED OUT TILE: LETTER NOT IN WORD.",
-      "",
-      "USE SYNC NYT ARCHIVE TO DOWNLOAD OVER",
-      "1,500 REAL NYT PUZZLES AND 12,900 VALID",
-      "GUESSES FOR FULL DICTIONARY CHECKING.",
-  };
-  int32_t y = top + 24;
-  for (const char* line : kLines) {
-    if (line[0]) gfx_draw_caps_centered(XSLATE_FONT_TILE, m, y, 32, line, 1);
-    y += 38;
-  }
+  static const char* kRulesText =
+      "GUESS THE 5-LETTER WORD IN 6 TRIES.\n\n"
+      "SOLID BLACK TILE: RIGHT LETTER, RIGHT SPOT.\n"
+      "DOUBLE BORDER TILE: RIGHT LETTER, WRONG SPOT.\n"
+      "CROSSED OUT TILE: LETTER NOT IN WORD.\n\n"
+      "USE SYNC NYT ARCHIVE TO DOWNLOAD OVER 1,500 REAL NYT PUZZLES AND 12,900 VALID GUESSES "
+      "FOR FULL DICTIONARY CHECKING.";
+  xui_draw_wrapped(XSLATE_FONT_TILE, m, top + 20, full, sh - m - 72 - (top + 20), kRulesText, 1, 0);
 
   drawButton(m, sh - m - 52, full, 52, "BACK", true);
   gfx_commit(XSLATE_REFRESH_FAST);
-}
-
-static void drawWrappedCentered(int32_t x, int32_t y, int32_t maxW, int32_t lineH, int32_t font, const char* text) {
-  char line[96];
-  size_t pos = 0;
-  int32_t curY = y;
-  int lines = 0;
-  while (text[pos] && lines < 5) {
-    while (text[pos] == ' ') ++pos;
-    if (!text[pos]) break;
-    size_t len = 0, lastSpace = 0;
-    while (text[pos + len] && len + 1 < sizeof(line)) {
-      line[len] = text[pos + len];
-      line[len + 1] = '\0';
-      if (text[pos + len] == ' ') lastSpace = len;
-      if (gfx_text_w(font, line) > maxW) {
-        if (lastSpace > 0) len = lastSpace;
-        break;
-      }
-      ++len;
-    }
-    line[len] = '\0';
-    int32_t lw = gfx_text_w(font, line);
-    gfx_draw_caps_centered(font, x + (maxW - lw) / 2, curY, lineH, line, 1);
-    curY += lineH;
-    pos += len;
-    lines++;
-  }
 }
 
 static void renderSync() {
@@ -566,7 +520,7 @@ static void renderSync() {
   int32_t cardH = 260;
   gfx_rect(m, cardY, full, cardH, 3, 1);
 
-  drawWrappedCentered(m + 20, cardY + 34, full - 40, 36, XSLATE_FONT_UI, gSyncStatus);
+  xui_draw_wrapped(XSLATE_FONT_UI, m + 20, cardY + 20, full - 40, cardH - 96, gSyncStatus, 1, 1);
 
   // Progress bar inside card
   int32_t barX = m + 28;

@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "../../sdk/xslate_api.h"
+#include "../../sdk/xslate_ui.h"
 #include "SudokuCore.h"
 #include "SudokuGame.h"
 
@@ -85,14 +86,7 @@ static void askHint() {
 
 static void drawButton(int32_t x, int32_t y, int32_t w, int32_t h, const char* label, bool inv,
                        int32_t font = XSLATE_FONT_UI) {
-  if (inv) {
-    gfx_fill_rect(x, y, w, h, 1);
-  } else {
-    gfx_fill_rect(x, y, w, h, 0);
-    gfx_rect(x, y, w, h, 2, 1);
-  }
-  int32_t tw = gfx_text_w(font, label);
-  gfx_draw_caps_centered(font, x + (w - tw) / 2, y, h, label, inv ? 0 : 1);
+  xui_draw_button(x, y, w, h, label, inv ? 1 : 0, font);
 }
 
 static void renderMenu() {
@@ -111,8 +105,7 @@ static void renderMenu() {
 
   char sub[64];
   std::snprintf(sub, sizeof(sub), "TOTAL SOLVED: %d  |  HUMAN-GRADED", sudoku::totalSolved(gRecord));
-  int32_t stw = gfx_text_w(XSLATE_FONT_TILE, sub);
-  gfx_draw_caps_centered(XSLATE_FONT_TILE, (sw - stw) / 2, top + 8, 24, sub, 1);
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, m, top + 8, full, 24, sub, 1);
 
   int32_t rowH = 72;
   int32_t gap = 14;
@@ -154,8 +147,7 @@ static void renderPlay() {
   } else {
     std::snprintf(st, sizeof(st), "MODE: %s   DIGIT: %d", gPencilMode ? "PENCIL NOTES" : "PEN", gGame.armed);
   }
-  int32_t stw = gfx_text_w(XSLATE_FONT_TILE, st);
-  gfx_draw_caps_centered(XSLATE_FONT_TILE, (sw - stw) / 2, top + 4, 24, st, 1);
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, m, top + 4, full, 24, st, 1);
 
   // 9x9 Grid
   int32_t padH = 54;
@@ -198,9 +190,10 @@ static void renderPlay() {
       }
       char num[4];
       std::snprintf(num, sizeof(num), "%d", val);
-      int32_t font = given ? XSLATE_FONT_LARGE : XSLATE_FONT_UI;
-      int32_t nw = gfx_text_w(font, num);
-      gfx_draw_caps_centered(font, cx + (cell - nw) / 2, cy, cell, num, !matchArmed);
+      xui_draw_fitted_centered(XSLATE_FONT_UI, cx, cy, cell, cell, num, !matchArmed);
+      if (given) {
+        gfx_fill_rect(cx + cell / 3, cy + cell - 6, cell / 3, 2, !matchArmed);
+      }
       if (clash) {
         gfx_line(cx + 4, cy + 4, cx + cell - 4, cy + cell - 4, !matchArmed);
       }
@@ -282,23 +275,13 @@ static void renderRules() {
 
   gfx_clear(0);
   gfx_header_band("SUDOKU RULES");
-  static const char* kLines[] = {
-      "FILL EVERY ROW, COLUMN, AND 3X3 BOX",
-      "WITH THE DIGITS 1 THROUGH 9.",
-      "",
-      "EVERY PUZZLE IS HUMAN-GRADED BY THE",
-      "HARDEST TECHNIQUE IT REQUIRES (SINGLES,",
-      "PAIRS, TRIPLES, X-WING, XY-WING, SWORDFISH).",
-      "",
-      "USE NOTES TO PENCIL CANDIDATE DOTS,",
-      "UNDO FOR 24 STEPS, AND HINT TO NAME",
-      "THE NEXT LOGICAL DEDUCTION.",
-  };
-  int32_t y = top + 24;
-  for (const char* l : kLines) {
-    if (l[0]) gfx_draw_caps_centered(XSLATE_FONT_TILE, m, y, 30, l, 1);
-    y += 36;
-  }
+  static const char* kRulesText =
+      "FILL EVERY ROW, COLUMN, AND 3X3 BOX WITH THE DIGITS 1 THROUGH 9.\n\n"
+      "EVERY PUZZLE IS HUMAN-GRADED BY THE HARDEST TECHNIQUE IT REQUIRES "
+      "(SINGLES, PAIRS, TRIPLES, X-WING, XY-WING, SWORDFISH).\n\n"
+      "UNDERLINED DIGITS ARE FIXED CLUES. USE NOTES TO PENCIL CANDIDATE DOTS, "
+      "UNDO FOR 24 STEPS, AND HINT TO NAME THE NEXT LOGICAL DEDUCTION.";
+  xui_draw_wrapped(XSLATE_FONT_TILE, m, top + 20, full, sh - m - 72 - (top + 20), kRulesText, 1, 0);
   drawButton(m, sh - m - 52, full, 52, "BACK", true);
   gfx_commit(XSLATE_REFRESH_FAST);
 }

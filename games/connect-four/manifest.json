@@ -1,7 +1,7 @@
 {
   "id": "connect-four",
   "name": "CONNECT FOUR",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "category": "game",
   "subcategory": "board",
   "abi": 1,

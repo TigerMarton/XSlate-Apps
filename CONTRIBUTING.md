@@ -17,7 +17,7 @@ Include:
 - `icon32.bin` (128-byte raw 32×32 1bpp monochrome bitmap, row-major MSB-first)
 
 ## 3. Guidelines for Great E-Ink Apps
-- **Dynamic Layout:** Always compute positions from `gfx_screen_w()` / `gfx_screen_h()` and `gfx_font_metric(...)` so your app works cleanly on EEGO A4 (`552×768`), X4 Pro (`480×800`), and BOOX Picco (`480×800`).
+- **Dynamic Layout & Text Safety (`sdk/xslate_ui.h`):** Always compute positions from `gfx_screen_w()` / `gfx_screen_h()` and `gfx_font_metric(...)`, and use `xui_draw_wrapped()`, `xui_draw_fitted_centered()`, and `xui_draw_button()` from `sdk/xslate_ui.h` so text never overflows cards, grid cells, or buttons on EEGO A4 (`552×768`), X4 Pro (`480×800`), or BOOX Picco (`480×800`).
 - **Always Provide an Exit Path:** Handle `input_was_pressed(XSLATE_BTN_BACK)` AND include a visible on-screen `EXIT` button calling `sys_leave()`.
 - **Minimal Refreshes:** Only call `sys_request_update()` when state actually changes; use `XSLATE_REFRESH_FAST` for interactive updates.
 - **No External Libc:** Keep `-nostdlib -fno-builtin` (handled automatically by `sdk/build_xapp.sh`) and use `sdk/xslate_fmt.h` helpers.

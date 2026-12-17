@@ -43,7 +43,16 @@ XSLATE_EXPORT(app_on_exit) void app_on_exit(void); // Called before unload; flus
 | `void gfx_draw_caps_centered(font_id, x, y, h, str, black)` | Draw text optically centered vertically in `[y, y+h)` |
 | `int32_t gfx_font_metric(font_id, metric)` | Query `LINE_HEIGHT`, `INK_HEIGHT`, `CHROME_HEIGHT`, `BODY_TOP`, `MARGIN`, `GUTTER` |
 
-Fonts: `XSLATE_FONT_TILE (0)`, `XSLATE_FONT_UI (1)`, `XSLATE_FONT_LARGE (2)`, `XSLATE_FONT_HUGE (3)`.
+Fonts: `XSLATE_FONT_TILE (0)` (`13px` ink), `XSLATE_FONT_UI (1)` (`25px` ink), `XSLATE_FONT_LARGE (2)` (`57px` ink), `XSLATE_FONT_HUGE (3)` (`82px` ink).
+
+### Shared UI & Text-Safety Helpers (`sdk/xslate_ui.h`)
+Always include `../../sdk/xslate_ui.h` for buttons, grid cells, status banners, modals, and rules screens so text never clips or overflows on `480×800` or `552×768` panels:
+
+| Function | Description |
+| :--- | :--- |
+| `xui_draw_fitted_centered(max_font, x, y, w, h, text, black)` | Auto-steps down font (`HUGE → LARGE → UI → TILE`) until both text width and `INK_HEIGHT` fit inside `(w-8, h-6)`, then draws centered |
+| `xui_draw_wrapped(font, x, y, w, h, text, black, centered)` | Word-wraps inside `[x, x+w) × [y, y+h)`, breaks overlong tokens, honors `\n`, and automatically steps down font size if wrapped lines would exceed `h` |
+| `xui_draw_button(x, y, w, h, label, inv, max_font)` | Draws a bordered/filled button with auto-fitted label text |
 
 ### Input (Touch + Hardware Buttons)
 | Function | Description |
