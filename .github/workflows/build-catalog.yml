@@ -1,0 +1,32 @@
+name: Build XSlate Apps Catalog
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install clang and lld (wasm32)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld
+
+      - name: Build all .xapp packages and verify catalog
+        run: |
+          python3 scripts/build_catalog.py
+          ls -lh dist/
+
+      - name: Upload built .xapp artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: xslate-xapp-packages
+          path: |
+            dist/*.xapp
+            catalog.json

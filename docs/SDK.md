@@ -1,0 +1,100 @@
+# XSlate WebAssembly SDK Reference (`xslate_v1`)
+
+XSlate runs `.xapp` packages inside a PSRAM-backed `wasm3` runtime with O(1) C-stack trampoline dispatch. One compiled `app.wasm` runs across all XSlate e-ink devices (EEGO A4 `552×768`, X4 Pro `480×800`, BOOX Picco `480×800`).
+
+---
+
+## 1. Required Exports
+
+Every `app.wasm` must export these four C functions (using `XSLATE_EXPORT`):
+
+```cpp
+extern "C" {
+XSLATE_EXPORT(app_init)    void app_init(void);    // Called once on launch
+XSLATE_EXPORT(app_loop)    void app_loop(void);    // Polled ~20-50 Hz; handle input & call sys_request_update()
+XSLATE_EXPORT(app_render)  void app_render(void);  // Draw frame and call gfx_commit()
+XSLATE_EXPORT(app_on_exit) void app_on_exit(void); // Called before unload; flush saves here
+}
+```
+
+> **Tip:** Only call `sys_request_update()` when state changes so the e-ink display stays crisp and battery-friendly.
+
+---
+
+## 2. Host Imports (`sdk/xslate_api.h`)
+
+### Display & Chrome
+| Function | Description |
+| :--- | :--- |
+| `int32_t gfx_screen_w(void)` | Current panel width in pixels |
+| `int32_t gfx_screen_h(void)` | Current panel height in pixels |
+| `void gfx_clear(int32_t black)` | Clear framebuffer (`0` = white paper, `1` = black ink) |
+| `void gfx_pixel(x, y, black)` | Draw a single pixel |
+| `void gfx_line(x0, y0, x1, y1, black)` | Draw a 1px line |
+| `void gfx_rect(x, y, w, h, stroke, black)` | Draw a stroked rectangle |
+| `void gfx_fill_rect(x, y, w, h, black)` | Fill a solid rectangle |
+| `void gfx_header_band(const char* title)` | Draw standard XSlate black header band with white title |
+| `void gfx_commit(int32_t mode)` | Push framebuffer to e-ink (`XSLATE_REFRESH_FAST=0`, `HALF=1`, `FULL=2`) |
+
+### Typography & Layout Metrics
+| Function | Description |
+| :--- | :--- |
+| `int32_t gfx_text_w(font_id, const char* str)` | Measure string width in pixels |
+| `void gfx_draw_caps_centered(font_id, x, y, h, str, black)` | Draw text optically centered vertically in `[y, y+h)` |
+| `int32_t gfx_font_metric(font_id, metric)` | Query `LINE_HEIGHT`, `INK_HEIGHT`, `CHROME_HEIGHT`, `BODY_TOP`, `MARGIN`, `GUTTER` |
+
+Fonts: `XSLATE_FONT_TILE (0)`, `XSLATE_FONT_UI (1)`, `XSLATE_FONT_LARGE (2)`, `XSLATE_FONT_HUGE (3)`.
+
+### Input (Touch + Hardware Buttons)
+| Function | Description |
+| :--- | :--- |
+| `int32_t input_was_pressed(btn)` | Edge-triggered button press (`BACK=0`, `CONFIRM=1`, `LEFT=2`, `RIGHT=3`, `UP=4`, `DOWN=5`) |
+| `int32_t input_was_released(btn)` | Edge-triggered button release |
+| `int32_t input_is_pressed(btn)` | Level-triggered button state |
+| `int32_t input_was_touch_down(&x, &y)` | Immediate touch-down coordinates (recommended for crisp e-ink responsiveness) |
+| `int32_t input_was_tapped(&x, &y)` | Tap-release coordinates |
+| `void input_swallow_touch(void)` | Consume pending touch event |
+
+### Sandboxed Storage (requires `"storage"` permission)
+Files are jailed strictly to `/.crosspoint/app-data/<id>/<name>` (max 64 KB per file, alphanumeric/`._-` filenames only):
+- `int32_t fs_read(const char* name, void* buf, int32_t cap)` → bytes read (`0` if missing/denied)
+- `int32_t fs_write(const char* name, const void* buf, int32_t len)` → `1` on success, `0` on failure
+
+### Optional Network (requires `"network"` permission)
+| Function | Description |
+| :--- | :--- |
+| `int32_t net_is_connected(void)` | Returns `1` if `"network"` is granted and Wi-Fi is connected, else `0` |
+| `int32_t net_last_status(void)` | Last HTTP status code (e.g. `200`, `404`), or `0` |
+| `int32_t net_http_get(url, out_buf, cap)` | HTTPS/HTTP GET streaming up to `min(cap-1, 32768)` bytes (null-terminated). Returns bytes read `>= 0`, or negative error (`-1` denied, `-2` offline, `-3` bad URL/cap, `-4` low heap, `-5` HTTP error) |
+
+### System
+- `int32_t sys_millis(void)` — Milliseconds since boot
+- `int32_t sys_seed(void)` — Hardware entropy seed
+- `int32_t sys_is_eego_a4(void)` — `1` on EEGO A4, `0` otherwise
+- `void sys_request_update(void)` — Schedule `app_render()`
+- `void sys_prevent_sleep(int32_t on)` — Requires `"prevent_sleep"` permission
+- `void sys_leave(void)` — Return cleanly to the Games/Apps shelf
+- `void sys_log(const char* msg)` — Print to serial log under `[WASM]`
+
+---
+
+## 3. `manifest.json` Schema
+
+```json
+{
+  "id": "my-app",
+  "name": "MY APP",
+  "version": "1.0.0",
+  "category": "app",
+  "subcategory": "utility",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "Your Name",
+  "description": "Short summary shown in the on-device Store.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage", "network"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}
+```

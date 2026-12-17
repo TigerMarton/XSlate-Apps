@@ -1,16 +1,55 @@
-# XSlate Apps Store (`glintux/XSlate-Apps`)
+# XSlate Apps & Games Store (`glintux/XSlate-Apps`)
 
-Official WebAssembly (`.xapp`) catalog for **XSlate 2.0+**.
+Official WebAssembly (`.xapp`) catalog for **XSlate 2.0+** e-ink firmware (EEGO A4, X4 Pro, BOOX Picco).
 
-## Structure
-- `games/<id>/` — Installable Games (`"category": "game"`, installed to `/.crosspoint/apps/games/<id>/`)
-- `apps/<id>/` — Installable Apps (`"category": "app"`, installed to `/.crosspoint/apps/apps/<id>/`)
-- `sdk/` — Freestanding `xslate_v1` C/C++ WASM headers and `build_xapp.sh` packager
-- `scripts/build_catalog.py` — Compiles all packages, computes SHA-256 checksums, and regenerates `catalog.json`
-- `catalog.json` — Machine-readable catalog fetched directly by XSlate's on-device App Store
+Every package in this repository compiles from freestanding C/C++ into a tiny (`2–11 KB`) `.xapp` ZIP bundle that installs directly to the SD card (`/.crosspoint/apps/games/` or `/.crosspoint/apps/apps/`) via XSlate's on-device **`+` Store** button.
 
-## Building Locally
+## Repository Layout
+
+```text
+XSlate-Apps/
+├── catalog.json                  # Auto-generated store index consumed by XSlate
+├── sdk/
+│   ├── xslate_api.h              # xslate_v1 WebAssembly host ABI
+│   └── xslate_fmt.h              # Freestanding string/int/memory helpers (-nostdlib)
+├── scripts/
+│   └── build_catalog.py          # Compiles all games/ & apps/, generates .xapp + catalog.json
+├── templates/
+│   └── starter-app/              # Copy-paste template for new Games or Apps
+├── docs/
+│   └── SDK.md                    # Complete xslate_v1 ABI & manifest reference
+├── games/<id>/                   # Category "game" packages (mounted in Games shelf)
+└── apps/<id>/                    # Category "app" packages (mounted in Apps shelf)
+```
+
+## Quick Start: Build Your Own App or Game
+
+### Prerequisites
+- `clang` with `wasm32` target support + `lld` (`wasm-ld`)
+- `python3`
+
+### 1. Copy the Starter Template
+```bash
+# For a new Game:
+cp -r templates/starter-app games/my-game
+
+# Or for a new App:
+cp -r templates/starter-app apps/my-app
+```
+
+### 2. Edit `manifest.json` and `main.cpp`
+- Set `"id"` (lowercase letters, digits, hyphens) and `"category"` (`"game"` or `"app"`).
+- Add `"storage"` and/or `"network"` to `"permissions"` if needed.
+- Replace `icon32.bin` with any 128-byte raw 32×32 1bpp monochrome bitmap (row-major, MSB-first).
+
+### 3. Build & Package
 ```bash
 python3 scripts/build_catalog.py
 ```
-Requires `clang` / `clang++` with `wasm32` target (`lld`/`wasm-ld`) and `zip`.
+This compiles every package with `clang --target=wasm32 -nostdlib -Os`, produces `dist/<id>-<version>.xapp`, computes SHA-256 hashes, and regenerates `catalog.json`.
+
+### 4. Test on Device
+- **Over Wi-Fi:** Push to your fork and set `/.crosspoint/xslate-store.cfg` on the SD card to your fork's `raw.githubusercontent.com/.../catalog.json` URL.
+- **Offline (USB / WebUI):** Copy `dist/<id>-<version>.xapp` into `/.crosspoint/apps/` on the SD card; XSlate auto-extracts it on next open.
+
+See [docs/SDK.md](docs/SDK.md) for the full `xslate_v1` API reference.

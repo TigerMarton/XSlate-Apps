@@ -1,0 +1,16 @@
+{
+  "id": "starter-app",
+  "name": "STARTER APP",
+  "version": "1.0.0",
+  "category": "app",
+  "subcategory": "utility",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "Community",
+  "description": "Minimal XSlate WASM starter template demonstrating layout, touch, buttons, and storage.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}

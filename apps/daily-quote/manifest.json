@@ -1,0 +1,16 @@
+{
+  "id": "daily-quote",
+  "name": "DAILY QUOTE",
+  "version": "1.0.0",
+  "category": "app",
+  "subcategory": "reading",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Fetches live literary & philosophical quotes over Wi-Fi via the xslate_v1 network API, with an offline literary fallback.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage", "network"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}
