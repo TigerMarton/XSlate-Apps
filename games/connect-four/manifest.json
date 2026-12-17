@@ -1,7 +1,7 @@
 {
   "id": "connect-four",
   "name": "CONNECT FOUR",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "category": "game",
   "subcategory": "board",
   "abi": 1,
@@ -9,7 +9,7 @@
   "author": "XSlate",
   "description": "Full Connect Four with Start Menu, Solo AI (Easy/Medium/Hard), 2P Pass & Play, PLAY NEARBY wireless multiplayer, and Rules.",
   "controls": ["touch", "buttons"],
-  "memory_kb": 128,
+  "memory_kb": 512,
   "permissions": ["storage", "nearby"],
   "entry": "app.wasm",
   "icon": "icon32.bin"
