@@ -1,389 +1,463 @@
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+
 #include "../../sdk/xslate_api.h"
-#include "../../sdk/xslate_fmt.h"
+#include "../../sdk/xslate_link.h"
+#include "../../sdk/xslate_ui.h"
+#include "GoCore.h"
+#include "GoEngine.h"
+
+static_assert(sizeof(go::Game) == 192, "go::Game must be 192 bytes for CrossPlay LinkPlay parity");
 
 namespace {
 
-static constexpr int N = 9;
-// 0 = empty, 1 = BLACK, 2 = WHITE
+enum class Screen : uint8_t { Menu, Play, Result, HowTo };
+enum class Mode : uint8_t { Solo, PassAndPlay, Nearby };
 
 struct SaveData {
   uint32_t magic;
-  uint32_t blackWins;
-  uint32_t whiteWins;
+  int32_t wins;
+  int32_t losses;
+  uint8_t boardSize;  // 9, 13, 19
+  uint8_t handicap;   // 0, 2..5
+  uint8_t hasSavedSolo;
+  uint8_t pad;
+  go::Game savedSolo;
 };
 
-static uint32_t gRng = 0x5A17E123u;
-static inline uint32_t rngNext() {
-  uint32_t x = gRng;
-  x ^= x << 13;
-  x ^= x >> 17;
-  x ^= x << 5;
-  gRng = x ? x : 0x87654321u;
-  return gRng;
+static constexpr uint32_t kSaveMagic = 0x474F5632u;  // "GOV2"
+
+static Screen gScreen = Screen::Menu;
+static Mode gMode = Mode::Solo;
+static go::Game gGame{};
+static uint8_t gSeat = go::kBlack;
+static int gAimPoint = -1;
+static bool gResultRecorded = false;
+static bool gAiPending = false;
+static bool gAiRendered = false;
+
+static int gLinkPhase = XSLATE_LINK_OFF;
+static char gPeerName[24] = "";
+static XSlateRematch gRematch = {0, 0, 0};
+
+static uint32_t gRng = 0x474F3939u;
+static SaveData gSave{};
+
+static void saveAll() {
+  gSave.magic = kSaveMagic;
+  if (gMode == Mode::Solo && gGame.stage != (uint8_t)go::Stage::Over && gGame.moveNumber > 0) {
+    gSave.hasSavedSolo = 1;
+    gSave.savedSolo = gGame;
+  } else if (gMode == Mode::Solo && gGame.stage == (uint8_t)go::Stage::Over) {
+    gSave.hasSavedSolo = 0;
+  }
+  fs_write("go_v2.sav", &gSave, (int32_t)sizeof(gSave));
 }
 
-static uint8_t gBoard[N][N];
-static uint8_t gPrevBoard[N][N];
-static int gTurn = 1;
-static int gVsAi = 1;
-static int gCapBlack = 0;  // stones captured BY black
-static int gCapWhite = 0;  // stones captured BY white
-static int gConsecPasses = 0;
-static int gGameOver = 0;
-static int gLastR = -1, gLastC = -1;
-static int gCurR = 4, gCurC = 4;
-static char gStatus[64] = "BLACK TO PLAY";
-static SaveData gSave = {0x474F3939u, 0, 0};
-
-static constexpr int kDr[4] = {-1, 1, 0, 0};
-static constexpr int kDc[4] = {0, 0, -1, 1};
-
-static void saveStats() { fs_write("stats.bin", &gSave, (int32_t)sizeof(gSave)); }
-
-static void loadStats() {
-  SaveData tmp;
-  if (fs_read("stats.bin", &tmp, (int32_t)sizeof(tmp)) == (int32_t)sizeof(tmp) && tmp.magic == 0x474F3939u) {
+static void loadAll() {
+  SaveData tmp{};
+  if (fs_read("go_v2.sav", &tmp, (int32_t)sizeof(tmp)) == (int32_t)sizeof(tmp) && tmp.magic == kSaveMagic &&
+      go::isBoardSize(tmp.boardSize)) {
     gSave = tmp;
+    if (gSave.handicap == 1 || gSave.handicap > go::kMaxHandicap) gSave.handicap = 0;
+  } else {
+    std::memset(&gSave, 0, sizeof(gSave));
+    gSave.magic = kSaveMagic;
+    gSave.boardSize = go::kSmallSize;
+    gSave.handicap = 0;
   }
 }
 
-static void setStatus(const char* s) {
-  size_t i = 0;
-  while (s[i] && i + 1 < sizeof(gStatus)) {
-    gStatus[i] = s[i];
-    ++i;
-  }
-  gStatus[i] = '\0';
-}
-
-static int countGroupLiberties(const uint8_t b[N][N], int sr, int sc, int* groupSize, uint8_t outGroup[N][N]) {
-  uint8_t color = b[sr][sc];
-  if (color == 0) return 0;
-  uint8_t vis[N][N];
-  uint8_t libVis[N][N];
-  x_memset(vis, 0, sizeof(vis));
-  x_memset(libVis, 0, sizeof(libVis));
-  if (outGroup) x_memset(outGroup, 0, N * N);
-
-  int qR[N * N], qC[N * N], head = 0, tail = 0;
-  vis[sr][sc] = 1;
-  qR[tail] = sr;
-  qC[tail] = sc;
-  tail++;
-  int libs = 0, gsz = 0;
-
-  while (head < tail) {
-    int r = qR[head], c = qC[head];
-    head++;
-    gsz++;
-    if (outGroup) outGroup[r][c] = 1;
-    for (int d = 0; d < 4; ++d) {
-      int nr = r + kDr[d], nc = c + kDc[d];
-      if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
-      if (b[nr][nc] == 0) {
-        if (!libVis[nr][nc]) {
-          libVis[nr][nc] = 1;
-          libs++;
-        }
-      } else if (b[nr][nc] == color && !vis[nr][nc]) {
-        vis[nr][nc] = 1;
-        qR[tail] = nr;
-        qC[tail] = nc;
-        tail++;
-      }
-    }
-  }
-  if (groupSize) *groupSize = gsz;
-  return libs;
-}
-
-static bool boardsEqual(const uint8_t a[N][N], const uint8_t b[N][N]) {
-  for (int r = 0; r < N; ++r)
-    for (int c = 0; c < N; ++c)
-      if (a[r][c] != b[r][c]) return false;
+static bool plausibleGoGame(const go::Game& g) {
+  if (!go::isBoardSize(g.size)) return false;
+  if (g.toMove != go::kBlack && g.toMove != go::kWhite) return false;
+  if (g.stage > (uint8_t)go::Stage::Over) return false;
   return true;
 }
 
-// Try playing at (r,c) on a scratch copy. Returns captured count, or -1 if illegal.
-static int tryPlay(const uint8_t cur[N][N], const uint8_t prev[N][N], int r, int c, uint8_t color, uint8_t out[N][N]) {
-  if (r < 0 || r >= N || c < 0 || c >= N || cur[r][c] != 0) return -1;
-  x_memcpy(out, cur, N * N);
-  out[r][c] = color;
-  uint8_t opp = (color == 1) ? 2 : 1;
-  int captured = 0;
+static void recordResult() {
+  if (gResultRecorded || gGame.stage != (uint8_t)go::Stage::Over) return;
+  gResultRecorded = true;
+  if (gMode != Mode::PassAndPlay) {
+    auto out = go::outcome(gGame);
+    bool won = (gSeat == go::kBlack && out == go::Outcome::BlackWins) ||
+               (gSeat == go::kWhite && out == go::Outcome::WhiteWins);
+    if (won) gSave.wins++;
+    else gSave.losses++;
+  }
+  saveAll();
+}
 
-  for (int d = 0; d < 4; ++d) {
-    int nr = r + kDr[d], nc = c + kDc[d];
-    if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
-    if (out[nr][nc] == opp) {
-      uint8_t grp[N][N];
-      int gsz = 0;
-      if (countGroupLiberties(out, nr, nc, &gsz, grp) == 0) {
-        for (int rr = 0; rr < N; ++rr)
-          for (int cc = 0; cc < N; ++cc)
-            if (grp[rr][cc]) out[rr][cc] = 0;
-        captured += gsz;
+static void enterScoring() {
+  gGame.stage = (uint8_t)go::Stage::Scoring;
+  go::withdrawAcceptance(gGame);
+  goengine::opinionOnDead(gGame, gGame.dead);
+  gAimPoint = -1;
+}
+
+// Fast Monte-Carlo move chooser using GoEngine::playoutOnce + Leela Zero pass rule
+static int chooseAiMove() {
+  uint8_t side = gGame.toMove;
+  if (gGame.passes >= 1 && goengine::passingWins(gGame, side)) return go::kPass;
+
+  int nPts = gGame.points();
+  int cands[go::kMaxPoints];
+  int nCand = 0;
+  for (int p = 0; p < nPts; ++p) {
+    if (gGame.at(p) != go::kEmpty) continue;
+    if (go::isEye(gGame, p, side)) continue;
+    if (!go::legal(gGame, p, side)) continue;
+    if (go::libertiesAfter(gGame, p, side) <= 1) continue;
+    cands[nCand++] = p;
+  }
+  if (nCand == 0) {
+    // Allow self-atari if no other legal non-eye move exists
+    for (int p = 0; p < nPts; ++p) {
+      if (gGame.at(p) == go::kEmpty && !go::isEye(gGame, p, side) && go::legal(gGame, p, side)) {
+        cands[nCand++] = p;
       }
     }
   }
+  if (nCand == 0) return go::kPass;
 
-  // Suicide check
-  if (countGroupLiberties(out, r, c, nullptr, nullptr) == 0) return -1;
-  // Ko check
-  if (boardsEqual(out, prev)) return -1;
-  return captured;
+  // Cap candidates evaluated on larger boards so each move stays under ~600ms
+  int evalCount = std::min(nCand, gGame.size == 9 ? 28 : 18);
+  int playoutsPer = (gGame.size == 9) ? 8 : 4;
+  int32_t startMs = sys_millis();
+
+  // Shuffle top evalCount candidates
+  for (int i = 0; i < evalCount; ++i) {
+    gRng ^= gRng << 13; gRng ^= gRng >> 17; gRng ^= gRng << 5;
+    int j = i + (int)(gRng % (uint32_t)(nCand - i));
+    std::swap(cands[i], cands[j]);
+  }
+
+  int bestMove = cands[0];
+  int bestWins = -1;
+  for (int i = 0; i < evalCount; ++i) {
+    if (i > 4 && sys_millis() - startMs > 650) break;
+    go::Game next = gGame;
+    if (!go::play(next, cands[i])) continue;
+    int wins = 0;
+    for (int k = 0; k < playoutsPer; ++k) {
+      int diff = goengine::playoutOnce(next, gRng, true);
+      if ((side == go::kBlack && diff > 0) || (side == go::kWhite && diff < 0)) wins++;
+    }
+    if (wins > bestWins) {
+      bestWins = wins;
+      bestMove = cands[i];
+    }
+  }
+  return bestMove;
 }
 
-static void scoreGame() {
-  int bScore = 0, wScore = 0;
-  uint8_t vis[N][N];
-  x_memset(vis, 0, sizeof(vis));
+static void startRematchInLink() {
+  gSeat = link_is_first() ? go::kBlack : go::kWhite;
+  go::reset(gGame, gSave.boardSize, 0, go::kDefaultKomiHalves);
+  gAimPoint = -1;
+  gResultRecorded = false;
+  xlink_rematch_reset(&gRematch);
+  gScreen = Screen::Play;
+}
 
-  for (int r = 0; r < N; ++r) {
-    for (int c = 0; c < N; ++c) {
-      if (gBoard[r][c] == 1)
-        bScore++;
-      else if (gBoard[r][c] == 2)
-        wScore++;
-      else if (!vis[r][c]) {
-        // Flood empty territory
-        int qR[N * N], qC[N * N], head = 0, tail = 0;
-        vis[r][c] = 1;
-        qR[tail] = r;
-        qC[tail] = c;
-        tail++;
-        int region = 0;
-        bool touchB = false, touchW = false;
-        while (head < tail) {
-          int cr = qR[head], cc = qC[head];
-          head++;
-          region++;
-          for (int d = 0; d < 4; ++d) {
-            int nr = cr + kDr[d], nc = cc + kDc[d];
-            if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
-            if (gBoard[nr][nc] == 1)
-              touchB = true;
-            else if (gBoard[nr][nc] == 2)
-              touchW = true;
-            else if (!vis[nr][nc]) {
-              vis[nr][nc] = 1;
-              qR[tail] = nr;
-              qC[tail] = nc;
-              tail++;
-            }
+static void startMatch(Mode mode, bool resumeSolo = false) {
+  if (gMode == Mode::Nearby) xlink_leave();
+  else link_stop();
+  gMode = mode;
+  gAimPoint = -1;
+  gResultRecorded = false;
+  gAiPending = false;
+  gAiRendered = false;
+  gLinkPhase = XSLATE_LINK_OFF;
+  gPeerName[0] = '\0';
+  xlink_rematch_reset(&gRematch);
+
+  if (mode == Mode::Solo && resumeSolo && gSave.hasSavedSolo && plausibleGoGame(gSave.savedSolo)) {
+    gGame = gSave.savedSolo;
+    gSeat = go::kBlack;
+  } else {
+    int h = (mode == Mode::Nearby) ? 0 : gSave.handicap;
+    go::reset(gGame, gSave.boardSize, h, go::komiForHandicap(h));
+    gSeat = go::kBlack;
+  }
+  if (mode == Mode::Nearby) {
+    if (link_start(XSLATE_GAME_ID_GO)) {
+      gLinkPhase = XSLATE_LINK_SEARCHING;
+    }
+  } else if (mode == Mode::Solo && gGame.toMove != gSeat && gGame.stage == (uint8_t)go::Stage::Playing) {
+    gAiPending = true;
+    gAiRendered = false;
+  }
+  gScreen = Screen::Play;
+}
+
+// ---- Board Geometry ----
+struct GoGeom {
+  int32_t pitch;
+  int32_t boardPx;
+  int32_t originX;
+  int32_t originY;
+};
+
+static GoGeom computeGoGeom(bool isResult) {
+  int32_t sw = gfx_screen_w();
+  int32_t sh = gfx_screen_h();
+  int32_t m = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_MARGIN);
+  int32_t top = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_BODY_TOP);
+  int32_t full = sw - 2 * m;
+
+  int n = gGame.size;
+  int32_t bottomReserve = isResult ? 132 : 84;
+  int32_t availH = sh - m - bottomReserve - (top + 34);
+  int32_t maxSpan = std::min(full - 24, availH - 24);
+  GoGeom g{};
+  g.pitch = maxSpan / (n - 1);
+  if (g.pitch < 20) g.pitch = 20;
+  g.boardPx = g.pitch * (n - 1);
+  g.originX = (sw - g.boardPx) / 2;
+  g.originY = top + 34 + (availH - g.boardPx) / 2;
+  return g;
+}
+
+static void drawGoBoard(const GoGeom& g, bool showTerritory) {
+  int n = gGame.size;
+  int32_t pad = std::max<int32_t>(10, g.pitch / 2);
+  gfx_rect(g.originX - pad, g.originY - pad, g.boardPx + 2 * pad, g.boardPx + 2 * pad, 3, 1);
+
+  for (int i = 0; i < n; ++i) {
+    int32_t x = g.originX + i * g.pitch;
+    int32_t y = g.originY + i * g.pitch;
+    gfx_line(x, g.originY, x, g.originY + g.boardPx, 1);
+    gfx_line(g.originX, y, g.originX + g.boardPx, y, 1);
+  }
+
+  // Star points (hoshi)
+  int sl = go::starLine(n);
+  int mid = n / 2;
+  int stars[9][2] = {{sl, sl}, {sl, n - 1 - sl}, {n - 1 - sl, sl}, {n - 1 - sl, n - 1 - sl}, {mid, mid},
+                     {sl, mid}, {n - 1 - sl, mid}, {mid, sl}, {mid, n - 1 - sl}};
+  int starCount = (n == 19) ? 9 : 5;
+  for (int i = 0; i < starCount; ++i) {
+    gfx_fill_circle(g.originX + stars[i][1] * g.pitch, g.originY + stars[i][0] * g.pitch, 3, 1);
+  }
+
+  uint8_t owner[go::kMaxPoints] = {};
+  if (showTerritory) go::territory(gGame, owner);
+
+  int32_t stoneR = std::max<int32_t>(7, (g.pitch * 44) / 100);
+  int32_t ringW = (n == 19) ? 2 : 3;
+
+  for (int r = 0; r < n; ++r) {
+    for (int c = 0; c < n; ++c) {
+      int p = go::pointAt(n, r, c);
+      int32_t cx = g.originX + c * g.pitch;
+      int32_t cy = g.originY + r * g.pitch;
+      uint8_t v = gGame.at(p);
+      if (v != go::kEmpty) {
+        if (showTerritory && go::marked(gGame.dead, p)) {
+          xui_draw_dimmed_disc(cx, cy, stoneR - 1);
+        } else {
+          xui_draw_ring_disc(cx, cy, stoneR, ringW, v == go::kBlack ? 1 : 0);
+          if (!showTerritory && p == gGame.lastMove) {
+            gfx_fill_circle(cx, cy, std::max<int32_t>(3, stoneR / 3), v == go::kBlack ? 0 : 1);
           }
         }
-        if (touchB && !touchW) bScore += region;
-        if (touchW && !touchB) wScore += region;
+      } else if (showTerritory && owner[p] != go::kEmpty) {
+        int32_t sq = std::max<int32_t>(4, g.pitch / 4);
+        if (owner[p] == go::kBlack) gfx_fill_rect(cx - sq / 2, cy - sq / 2, sq, sq, 1);
+        else gfx_rect(cx - sq / 2, cy - sq / 2, sq, sq, 2, 1);
       }
     }
   }
 
-  // Chinese area scoring + 5.5 komi for White (bScore*2 vs wScore*2 + 11)
-  int b2 = bScore * 2;
-  int w2 = wScore * 2 + 11;
-  gGameOver = 1;
-  if (b2 > w2) {
-    gSave.blackWins++;
-    saveStats();
-  } else {
-    gSave.whiteWins++;
-    saveStats();
+  // Aim crosshair on 13x13 / 19x19
+  if (!showTerritory && gAimPoint >= 0 && gAimPoint < gGame.points()) {
+    int r = go::rowOf(n, gAimPoint);
+    int c = go::colOf(n, gAimPoint);
+    int32_t cx = g.originX + c * g.pitch;
+    int32_t cy = g.originY + r * g.pitch;
+    gfx_circle(cx, cy, stoneR + 2, 1);
+    gfx_circle(cx, cy, stoneR + 3, 1);
   }
-
-  char buf[64];
-  size_t p = 0;
-  p = x_append_str(buf, p, sizeof(buf), b2 > w2 ? "BLACK WINS " : "WHITE WINS ");
-  p = x_append_int(buf, p, sizeof(buf), bScore, 0);
-  p = x_append_str(buf, p, sizeof(buf), "-");
-  p = x_append_int(buf, p, sizeof(buf), wScore, 0);
-  p = x_append_str(buf, p, sizeof(buf), ".5");
-  setStatus(buf);
 }
 
-static bool isOwnEye(const uint8_t b[N][N], int r, int c, uint8_t color) {
-  for (int d = 0; d < 4; ++d) {
-    int nr = r + kDr[d], nc = c + kDc[d];
-    if (nr >= 0 && nr < N && nc >= 0 && nc < N && b[nr][nc] != color) return false;
+// ---- Screens ----
+
+static void renderMenu() {
+  int32_t sw = gfx_screen_w();
+  int32_t sh = gfx_screen_h();
+  int32_t m = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_MARGIN);
+  int32_t top = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_BODY_TOP);
+  int32_t full = sw - 2 * m;
+
+  gfx_clear(0);
+  gfx_header_band("GO");
+
+  char rec[64];
+  std::snprintf(rec, sizeof(rec), "%d PLAYED   %d WON  |  CHINESE RULES", (int)(gSave.wins + gSave.losses),
+                (int)gSave.wins);
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, m, top + 6, full, 24, rec, 1);
+  gfx_fill_rect(m, top + 34, full, 2, 1);
+
+  bool hasResume = (gSave.hasSavedSolo != 0);
+  char szLbl[32], hLbl[32];
+  std::snprintf(szLbl, sizeof(szLbl), "BOARD SIZE: %dX%d", gSave.boardSize, gSave.boardSize);
+  if (gSave.handicap == 0) std::snprintf(hLbl, sizeof(hLbl), "HANDICAP: EVEN (7.5 KOMI)");
+  else std::snprintf(hLbl, sizeof(hLbl), "HANDICAP: %d STONES", gSave.handicap);
+
+  int32_t rowH = hasResume ? 50 : 56;
+  int32_t gap = 8;
+  int32_t y = top + 46;
+  if (hasResume) {
+    xui_draw_button(m, y, full, rowH, "RESUME GAME", 1, XSLATE_FONT_UI);
+    y += rowH + gap;
   }
-  return true;
+  xui_draw_button(m, y, full, rowH, hasResume ? "NEW SOLO GAME" : "PLAY VS AI", hasResume ? 0 : 1, XSLATE_FONT_UI);
+  y += rowH + gap;
+  xui_draw_button(m, y, full, rowH, szLbl, 0, XSLATE_FONT_UI);
+  y += rowH + gap;
+  xui_draw_button(m, y, full, rowH, hLbl, 0, XSLATE_FONT_UI);
+  y += rowH + gap;
+  xui_draw_button(m, y, full, rowH, "PLAY NEARBY", 0, XSLATE_FONT_UI);
+  y += rowH + gap;
+  xui_draw_button(m, y, full, rowH, "PASS & PLAY (2P)", 0, XSLATE_FONT_UI);
+  y += rowH + gap;
+  xui_draw_button(m, y, full, rowH, "HOW TO PLAY", 0, XSLATE_FONT_UI);
+
+  xui_draw_button(m, sh - m - 48, full, 48, "EXIT", 0, XSLATE_FONT_UI);
+  gfx_commit(XSLATE_REFRESH_FAST);
 }
 
-static void aiMove() {
-  int bestScore = -100000;
-  int bestR = -1, bestC = -1;
-  uint8_t nextB[N][N];
+static void renderPlay() {
+  int32_t sw = gfx_screen_w();
+  int32_t sh = gfx_screen_h();
+  int32_t m = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_MARGIN);
+  int32_t top = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_BODY_TOP);
+  int32_t full = sw - 2 * m;
 
-  for (int r = 0; r < N; ++r) {
-    for (int c = 0; c < N; ++c) {
-      if (gBoard[r][c] != 0) continue;
-      if (isOwnEye(gBoard, r, c, 2)) continue;
-      int cap = tryPlay(gBoard, gPrevBoard, r, c, 2, nextB);
-      if (cap < 0) continue;
+  gfx_clear(0);
+  bool scoring = (gGame.stage == (uint8_t)go::Stage::Scoring);
+  char hdr[40];
+  if (scoring) std::snprintf(hdr, sizeof(hdr), "GO - MARK DEAD STONES");
+  else std::snprintf(hdr, sizeof(hdr), gMode == Mode::Nearby ? "GO %dX%d - NEARBY" : "GO %dX%d", gGame.size, gGame.size);
+  gfx_header_band(hdr);
 
-      int myLibs = countGroupLiberties(nextB, r, c, nullptr, nullptr);
-      int score = cap * 350 + (int)(rngNext() & 15u);
-      if (myLibs == 1 && cap == 0) score -= 240;  // avoid self-atari
-      if (myLibs >= 3) score += 25;
-
-      // Check if we put enemy in atari or save our own atari group
-      for (int d = 0; d < 4; ++d) {
-        int nr = r + kDr[d], nc = c + kDc[d];
-        if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
-        if (gBoard[nr][nc] == 1) {
-          int oppLibsAfter = countGroupLiberties(nextB, nr, nc, nullptr, nullptr);
-          if (oppLibsAfter == 1) score += 160;
-          else if (oppLibsAfter == 2) score += 35;
-        } else if (gBoard[nr][nc] == 2) {
-          int beforeLibs = countGroupLiberties(gBoard, nr, nc, nullptr, nullptr);
-          if (beforeLibs == 1 && myLibs >= 2) score += 260;
-        }
-      }
-
-      // Prefer 3rd/4th line & star points early
-      int dr = (r < 4) ? r : (8 - r);
-      int dc = (c < 4) ? c : (8 - c);
-      if (dr >= 2 && dc >= 2) score += 30;
-      if ((r == 2 || r == 6 || r == 4) && (c == 2 || c == 6 || c == 4)) score += 18;
-
-      if (score > bestScore) {
-        bestScore = score;
-        bestR = r;
-        bestC = c;
-      }
-    }
+  if (gMode == Mode::Nearby && gLinkPhase == XSLATE_LINK_SEARCHING) {
+    xui_draw_link_searching("GO");
+    gfx_commit(XSLATE_REFRESH_FAST);
+    return;
   }
-
-  if (bestR < 0 || bestScore < -100) {
-    gConsecPasses++;
-    if (gConsecPasses >= 2) {
-      scoreGame();
-    } else {
-      gTurn = 1;
-      setStatus("WHITE PASSED - BLACK TURN");
-    }
+  if (gMode == Mode::Nearby && (gLinkPhase == XSLATE_LINK_OVER || gRematch.peer_left)) {
+    xui_draw_link_disconnected(gRematch.peer_left ? "OPPONENT LEFT THE MATCH." : "OPPONENT DISCONNECTED.");
+    gfx_commit(XSLATE_REFRESH_FAST);
     return;
   }
 
-  int cap = tryPlay(gBoard, gPrevBoard, bestR, bestC, 2, nextB);
-  x_memcpy(gPrevBoard, gBoard, sizeof(gBoard));
-  x_memcpy(gBoard, nextB, sizeof(gBoard));
-  gCapWhite += cap;
-  gConsecPasses = 0;
-  gLastR = bestR;
-  gLastC = bestC;
-  gCurR = bestR;
-  gCurC = bestC;
-  gTurn = 1;
-  setStatus(cap > 0 ? "WHITE CAPTURED! BLACK TURN" : "BLACK TO PLAY");
-}
-
-static void startNewGame() {
-  x_memset(gBoard, 0, sizeof(gBoard));
-  x_memset(gPrevBoard, 0, sizeof(gPrevBoard));
-  gTurn = 1;
-  gCapBlack = gCapWhite = 0;
-  gConsecPasses = 0;
-  gGameOver = 0;
-  gLastR = gLastC = -1;
-  gCurR = gCurC = 4;
-  setStatus("BLACK TO PLAY");
-}
-
-static void playMove(int r, int c) {
-  if (gGameOver) return;
-  uint8_t nextB[N][N];
-  int cap = tryPlay(gBoard, gPrevBoard, r, c, (uint8_t)gTurn, nextB);
-  if (cap < 0) {
-    setStatus("ILLEGAL MOVE (KO / SUICIDE)");
-    return;
-  }
-  x_memcpy(gPrevBoard, gBoard, sizeof(gBoard));
-  x_memcpy(gBoard, nextB, sizeof(gBoard));
-  if (gTurn == 1)
-    gCapBlack += cap;
-  else
-    gCapWhite += cap;
-  gConsecPasses = 0;
-  gLastR = r;
-  gLastC = c;
-  gCurR = r;
-  gCurC = c;
-  gTurn = (gTurn == 1) ? 2 : 1;
-  if (gVsAi && gTurn == 2) {
-    aiMove();
+  char info[72];
+  if (scoring) {
+    go::Score sc = go::score(gGame);
+    std::snprintf(info, sizeof(info), "B: %d.%d   W: %d.%d   (TAP DEAD GROUPS)", sc.blackHalves / 2,
+                  (sc.blackHalves & 1) * 5, sc.whiteHalves / 2, (sc.whiteHalves & 1) * 5);
   } else {
-    setStatus(gTurn == 1 ? "BLACK TO PLAY" : "WHITE TO PLAY");
+    std::snprintf(info, sizeof(info), "CAPTURES B:%u  W:%u  |  %s", gGame.capturedBy[go::kBlack],
+                  gGame.capturedBy[go::kWhite], gGame.toMove == go::kBlack ? "BLACK TURN" : "WHITE TURN");
   }
-}
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, m, top + 4, full, 22, info, 1);
 
-static void passTurn() {
-  if (gGameOver) return;
-  gConsecPasses++;
-  if (gConsecPasses >= 2) {
-    scoreGame();
-    return;
-  }
-  gTurn = (gTurn == 1) ? 2 : 1;
-  if (gVsAi && gTurn == 2) {
-    aiMove();
+  GoGeom gg = computeGoGeom(false);
+  drawGoBoard(gg, scoring);
+
+  int32_t btnH = 50;
+  int32_t btnY = sh - m - btnH;
+  int32_t bw = (full - 16) / 3;
+  if (scoring) {
+    xui_draw_button(m, btnY, bw, btnH, "ACCEPT", 1, XSLATE_FONT_TILE);
+    xui_draw_button(m + bw + 8, btnY, bw, btnH, "PLAY ON", 0, XSLATE_FONT_TILE);
+    xui_draw_button(m + 2 * (bw + 8), btnY, bw, btnH, "MENU", 0, XSLATE_FONT_TILE);
   } else {
-    setStatus(gTurn == 1 ? "WHITE PASSED - BLACK TURN" : "BLACK PASSED - WHITE TURN");
+    xui_draw_button(m, btnY, bw, btnH, gAimPoint >= 0 ? "PLACE" : "PASS", gAimPoint >= 0 ? 1 : 0, XSLATE_FONT_TILE);
+    xui_draw_button(m + bw + 8, btnY, bw, btnH, "PASS", 0, XSLATE_FONT_TILE);
+    xui_draw_button(m + 2 * (bw + 8), btnY, bw, btnH, "MENU", 0, XSLATE_FONT_TILE);
   }
+
+  gfx_commit(XSLATE_REFRESH_FAST);
+  if (gAiPending) gAiRendered = true;
 }
 
-struct Layout {
-  int32_t sw, sh, margin, bodyTop;
-  int32_t boardX, boardY, step, boardSize;
-  int32_t btnY, btnH, btnW;
-};
+static void renderResult() {
+  int32_t sw = gfx_screen_w();
+  int32_t sh = gfx_screen_h();
+  int32_t m = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_MARGIN);
+  int32_t top = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_BODY_TOP);
+  int32_t full = sw - 2 * m;
 
-static Layout computeLayout() {
-  Layout l;
-  l.sw = gfx_screen_w();
-  l.sh = gfx_screen_h();
-  l.margin = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_MARGIN);
-  l.bodyTop = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_BODY_TOP);
-  l.btnH = 52;
-  l.btnY = l.sh - l.margin - l.btnH;
-  l.btnW = (l.sw - 2 * l.margin - 24) / 4;
+  gfx_clear(0);
+  auto out = go::outcome(gGame);
+  int16_t mh = go::marginHalves(gGame);
+  char hdr[48];
+  std::snprintf(hdr, sizeof(hdr), "%s WINS BY %d.%d", out == go::Outcome::BlackWins ? "BLACK" : "WHITE", mh / 2,
+                (mh & 1) * 5);
+  gfx_header_band(hdr);
 
-  int32_t availW = l.sw - 2 * l.margin - 24;
-  int32_t availH = l.btnY - l.bodyTop - 110;
-  int32_t side = x_min(availW, availH);
-  l.step = x_max(32, side / N);
-  l.boardSize = l.step * (N - 1);
-  l.boardX = (l.sw - l.boardSize) / 2;
-  l.boardY = l.bodyTop + 72 + (availH - l.boardSize) / 2;
-  return l;
+  go::Score sc = go::score(gGame);
+  char sub[64];
+  std::snprintf(sub, sizeof(sub), "BLACK: %d.%d    |    WHITE: %d.%d", sc.blackHalves / 2, (sc.blackHalves & 1) * 5,
+                sc.whiteHalves / 2, (sc.whiteHalves & 1) * 5);
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, m, top + 4, full, 22, sub, 1);
+
+  GoGeom gg = computeGoGeom(true);
+  drawGoBoard(gg, true);
+
+  int32_t btnH = 50;
+  int32_t doneY = sh - m - btnH;
+  int32_t againY = doneY - btnH - 10;
+  const char* againLbl = "PLAY AGAIN";
+  if (gMode == Mode::Nearby) {
+    if (gRematch.peer_left || gLinkPhase == XSLATE_LINK_OVER) againLbl = "OPPONENT LEFT";
+    else if (gRematch.we_asked) againLbl = "WAITING FOR REMATCH...";
+    else if (gRematch.they_asked) againLbl = "ACCEPT REMATCH";
+  }
+  xui_draw_button(m, againY, full, btnH, againLbl,
+                  (gMode == Mode::Nearby && (gRematch.we_asked || gRematch.peer_left)) ? 0 : 1, XSLATE_FONT_UI);
+  xui_draw_button(m, doneY, full, btnH, "DONE", 0, XSLATE_FONT_UI);
+  gfx_commit(XSLATE_REFRESH_FAST);
 }
 
-static void drawDisc(int32_t cx, int32_t cy, int32_t r, bool filled, bool mark) {
-  for (int32_t y = -r; y <= r; ++y) {
-    for (int32_t x = -r; x <= r; ++x) {
-      int32_t d2 = x * x + y * y;
-      if (d2 > r * r) continue;
-      if (filled) {
-        gfx_pixel(cx + x, cy + y, 1);
-      } else {
-        gfx_pixel(cx + x, cy + y, d2 >= (r - 2) * (r - 2) ? 1 : 0);
-      }
+static void renderHowTo() {
+  int32_t sw = gfx_screen_w();
+  int32_t sh = gfx_screen_h();
+  int32_t m = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_MARGIN);
+  int32_t top = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_BODY_TOP);
+  int32_t full = sw - 2 * m;
+
+  gfx_clear(0);
+  gfx_header_band("HOW TO PLAY GO");
+  static const char* kRules =
+      "PLACE STONES ON INTERSECTIONS TO SURROUND TERRITORY AND CAPTURE GROUPS WITH NO LIBERTIES.\n\n"
+      "CHINESE AREA SCORING: YOUR SCORE IS YOUR LIVE STONES PLUS SURROUNDED EMPTY POINTS (WHITE GETS 7.5 KOMI).\n\n"
+      "ON 13X13 AND 19X19, TAP ONCE TO AIM AND TAP AGAIN (OR PRESS PLACE) TO COMMIT. TWO CONSECUTIVE PASSES ENTER DEAD-STONE SCORING.";
+  xui_draw_wrapped(XSLATE_FONT_TILE, m, top + 20, full, sh - m - 76 - (top + 20), kRules, 1, 0);
+  xui_draw_button(m, sh - m - 52, full, 52, "BACK", 1, XSLATE_FONT_UI);
+  gfx_commit(XSLATE_REFRESH_FAST);
+}
+
+static void commitPoint(int pt) {
+  if (!go::play(gGame, pt)) return;
+  gAimPoint = -1;
+  if (gGame.stage == (uint8_t)go::Stage::Scoring) {
+    enterScoring();
+  }
+  if (gMode == Mode::Nearby) {
+    link_send(&gGame, (int32_t)sizeof(gGame));
+    gLinkPhase = XSLATE_LINK_THEIR_TURN;
+  } else if (gMode == Mode::Solo) {
+    saveAll();
+    if (gGame.stage == (uint8_t)go::Stage::Playing && gGame.toMove != gSeat) {
+      gAiPending = true;
+      gAiRendered = false;
     }
   }
-  if (mark) {
-    gfx_fill_rect(cx - 3, cy - 3, 6, 6, filled ? 0 : 1);
-  }
-}
-
-static void drawButton(int32_t x, int32_t y, int32_t w, int32_t h, const char* label, bool inv) {
-  if (inv) {
-    gfx_fill_rect(x, y, w, h, 1);
-  } else {
-    gfx_fill_rect(x, y, w, h, 0);
-    gfx_rect(x, y, w, h, 2, 1);
-  }
-  int32_t tw = gfx_text_w(XSLATE_FONT_TILE, label);
-  gfx_draw_caps_centered(XSLATE_FONT_TILE, x + (w - tw) / 2, y, h, label, inv ? 0 : 1);
 }
 
 }  // namespace
@@ -391,83 +465,210 @@ static void drawButton(int32_t x, int32_t y, int32_t w, int32_t h, const char* l
 extern "C" {
 
 XSLATE_EXPORT(app_init) void app_init(void) {
-  gRng = (uint32_t)sys_seed() ^ 0xBB67AE85u;
-  if (gRng == 0) gRng = 0x55AA55AAu;
-  loadStats();
-  startNewGame();
+  gRng = (uint32_t)sys_seed() ^ 0x474F3939u;
+  if (gRng == 0) gRng = 0x9E3779B9u;
+  loadAll();
+  gScreen = Screen::Menu;
 }
 
 XSLATE_EXPORT(app_loop) void app_loop(void) {
   if (input_was_pressed(XSLATE_BTN_BACK)) {
-    sys_leave();
+    if (gScreen == Screen::Menu) {
+      sys_leave();
+      return;
+    }
+    if (gMode == Mode::Nearby) xlink_leave();
+    else { saveAll(); link_stop(); }
+    gAiPending = false;
+    gScreen = Screen::Menu;
+    sys_request_update();
     return;
   }
 
   bool dirty = false;
-  if (input_was_pressed(XSLATE_BTN_LEFT)) {
-    gCurC = (gCurC + N - 1) % N;
-    dirty = true;
+
+  if (gScreen == Screen::Play && gMode == Mode::Solo && gAiPending && gAiRendered) {
+    gAiPending = false;
+    gAiRendered = false;
+    if (gGame.stage == (uint8_t)go::Stage::Playing && gGame.toMove != gSeat) {
+      int mv = chooseAiMove();
+      if (go::play(gGame, mv)) {
+        if (gGame.stage == (uint8_t)go::Stage::Scoring) enterScoring();
+        saveAll();
+        dirty = true;
+      }
+    }
   }
-  if (input_was_pressed(XSLATE_BTN_RIGHT)) {
-    gCurC = (gCurC + 1) % N;
-    dirty = true;
-  }
-  if (input_was_pressed(XSLATE_BTN_UP)) {
-    gCurR = (gCurR + N - 1) % N;
-    dirty = true;
-  }
-  if (input_was_pressed(XSLATE_BTN_DOWN)) {
-    gCurR = (gCurR + 1) % N;
-    dirty = true;
-  }
-  if (input_was_pressed(XSLATE_BTN_CONFIRM)) {
-    if (gGameOver)
-      startNewGame();
-    else
-      playMove(gCurR, gCurC);
-    dirty = true;
+
+  if ((gScreen == Screen::Play || gScreen == Screen::Result) && gMode == Mode::Nearby) {
+    int32_t prev = gLinkPhase;
+    gLinkPhase = link_update();
+    if (gLinkPhase != prev) {
+      if (prev == XSLATE_LINK_SEARCHING &&
+          (gLinkPhase == XSLATE_LINK_YOUR_TURN || gLinkPhase == XSLATE_LINK_THEIR_TURN)) {
+        gSeat = link_is_first() ? go::kBlack : go::kWhite;
+        go::reset(gGame, gSave.boardSize, 0, go::kDefaultKomiHalves);
+        gResultRecorded = false;
+        link_peer_name(gPeerName, (int32_t)sizeof(gPeerName));
+        gScreen = Screen::Play;
+      }
+      dirty = true;
+    }
+
+    go::Game arriving{};
+    if (link_recv(&arriving, (int32_t)sizeof(arriving)) == (int32_t)sizeof(arriving)) {
+      if (plausibleGoGame(arriving)) {
+        gGame = arriving;
+        if (gGame.stage == (uint8_t)go::Stage::Over) {
+          recordResult();
+          gScreen = Screen::Result;
+        }
+        dirty = true;
+      }
+    }
+
+    int32_t rm = xlink_rematch_poll(&gRematch);
+    if (rm == 1) { startRematchInLink(); dirty = true; }
+    else if (rm == 2 || rm == 3) { dirty = true; }
   }
 
   int32_t tx = 0, ty = 0;
   if (input_was_touch_down(&tx, &ty)) {
-    Layout l = computeLayout();
-    if (ty >= l.btnY && ty <= l.btnY + l.btnH) {
-      int32_t bx = l.margin;
-      for (int i = 0; i < 4; ++i) {
-        if (tx >= bx && tx < bx + l.btnW) {
-          if (i == 0) {
-            passTurn();
-            dirty = true;
-          } else if (i == 1) {
-            gVsAi = !gVsAi;
-            startNewGame();
-            dirty = true;
-          } else if (i == 2) {
-            startNewGame();
-            dirty = true;
-          } else if (i == 3) {
-            sys_leave();
-            return;
+    int32_t sw = gfx_screen_w();
+    int32_t sh = gfx_screen_h();
+    int32_t m = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_MARGIN);
+    int32_t top = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_BODY_TOP);
+    int32_t full = sw - 2 * m;
+
+    if (gScreen == Screen::Menu) {
+      if (ty >= sh - m - 48) { sys_leave(); return; }
+      bool hasResume = (gSave.hasSavedSolo != 0);
+      int32_t rowH = hasResume ? 50 : 56, gap = 8, y = top + 46;
+      if (ty >= y) {
+        int idx = (ty - y) / (rowH + gap);
+        int base = hasResume ? 1 : 0;
+        if (hasResume && idx == 0) startMatch(Mode::Solo, true);
+        else if (idx == base) startMatch(Mode::Solo, false);
+        else if (idx == base + 1) {
+          gSave.boardSize = (gSave.boardSize == 9) ? 13 : (gSave.boardSize == 13 ? 19 : 9);
+          saveAll();
+        } else if (idx == base + 2) {
+          gSave.handicap = (gSave.handicap == 0) ? 2 : (gSave.handicap < 5 ? (uint8_t)(gSave.handicap + 1) : 0);
+          saveAll();
+        } else if (idx == base + 3) startMatch(Mode::Nearby);
+        else if (idx == base + 4) startMatch(Mode::PassAndPlay);
+        else if (idx == base + 5) gScreen = Screen::HowTo;
+        dirty = true;
+      }
+    } else if (gScreen == Screen::Play) {
+      int32_t btnY = sh - m - 50;
+      if (gMode == Mode::Nearby &&
+          (gLinkPhase == XSLATE_LINK_SEARCHING || gLinkPhase == XSLATE_LINK_OVER || gRematch.peer_left)) {
+        if (ty >= sh - m - 52) { xlink_leave(); gScreen = Screen::Menu; dirty = true; }
+      } else if (ty >= btnY) {
+        int32_t bw = (full - 16) / 3;
+        bool scoring = (gGame.stage == (uint8_t)go::Stage::Scoring);
+        if (tx < m + bw) {
+          if (scoring) {
+            if (gMode == Mode::Nearby) {
+              if (go::accept(gGame, gSeat)) {
+                gGame.stage = (uint8_t)go::Stage::Over;
+                recordResult();
+                gScreen = Screen::Result;
+              }
+              link_send(&gGame, (int32_t)sizeof(gGame));
+              gLinkPhase = XSLATE_LINK_THEIR_TURN;
+            } else {
+              gGame.stage = (uint8_t)go::Stage::Over;
+              recordResult();
+              gScreen = Screen::Result;
+            }
+          } else if (gAimPoint >= 0) {
+            commitPoint(gAimPoint);
+          } else {
+            commitPoint(go::kPass);
           }
-          break;
+        } else if (tx < m + 2 * bw + 8) {
+          if (scoring) {
+            gGame.stage = (uint8_t)go::Stage::Playing;
+            gGame.passes = 0;
+            go::withdrawAcceptance(gGame);
+            if (gMode == Mode::Nearby) {
+              link_send(&gGame, (int32_t)sizeof(gGame));
+              gLinkPhase = XSLATE_LINK_THEIR_TURN;
+            }
+          } else {
+            commitPoint(go::kPass);
+          }
+        } else {
+          if (gMode == Mode::Nearby) xlink_leave();
+          else { saveAll(); link_stop(); }
+          gAiPending = false;
+          gScreen = Screen::Menu;
         }
-        bx += l.btnW + 8;
-      }
-    } else if (gGameOver) {
-      startNewGame();
-      dirty = true;
-    } else {
-      int c = (tx - l.boardX + l.step / 2) / l.step;
-      int r = (ty - l.boardY + l.step / 2) / l.step;
-      if (r >= 0 && r < N && c >= 0 && c < N) {
-        int32_t ix = l.boardX + c * l.step;
-        int32_t iy = l.boardY + r * l.step;
-        int32_t dx = tx - ix, dy = ty - iy;
-        if (dx * dx + dy * dy <= (l.step * l.step) / 2) {
-          playMove(r, c);
-          dirty = true;
+        dirty = true;
+      } else {
+        bool yourTurn = (gMode == Mode::Nearby) ? (gLinkPhase == XSLATE_LINK_YOUR_TURN)
+                        : (gMode == Mode::PassAndPlay ? true : (gGame.toMove == gSeat));
+        bool scoring = (gGame.stage == (uint8_t)go::Stage::Scoring);
+        if (yourTurn || scoring) {
+          GoGeom gg = computeGoGeom(false);
+          int n = gGame.size;
+          int c = (tx - gg.originX + gg.pitch / 2) / gg.pitch;
+          int r = (ty - gg.originY + gg.pitch / 2) / gg.pitch;
+          if (r >= 0 && r < n && c >= 0 && c < n) {
+            int pt = go::pointAt(n, r, c);
+            if (scoring) {
+              if (gGame.at(pt) != go::kEmpty) {
+                uint8_t grpMask[go::kMaskBytes] = {};
+                int gsz = 0, glib = 0;
+                go::group(gGame, pt, grpMask, gsz, glib);
+                bool nowDead = !go::marked(gGame.dead, pt);
+                for (int p = 0; p < gGame.points(); ++p) {
+                  if (go::marked(grpMask, p)) {
+                    if (nowDead) go::mark(gGame.dead, p);
+                    else go::unmark(gGame.dead, p);
+                  }
+                }
+                go::withdrawAcceptance(gGame);
+                if (gMode == Mode::Nearby && yourTurn) {
+                  link_send(&gGame, (int32_t)sizeof(gGame));
+                  gLinkPhase = XSLATE_LINK_THEIR_TURN;
+                }
+                dirty = true;
+              }
+            } else if (go::legal(gGame, pt, gGame.toMove)) {
+              if (n == 9 || gAimPoint == pt) {
+                commitPoint(pt);
+              } else {
+                gAimPoint = pt;
+              }
+              dirty = true;
+            }
+          }
         }
       }
+    } else if (gScreen == Screen::Result) {
+      int32_t btnH = 50;
+      int32_t doneY = sh - m - btnH;
+      int32_t againY = doneY - btnH - 10;
+      if (ty >= doneY) {
+        if (gMode == Mode::Nearby) xlink_leave();
+        else link_stop();
+        gScreen = Screen::Menu;
+        dirty = true;
+      } else if (ty >= againY && ty < doneY) {
+        if (gMode == Mode::Nearby) {
+          if (!gRematch.peer_left && gLinkPhase != XSLATE_LINK_OVER && !gRematch.we_asked) {
+            if (xlink_rematch_propose(&gRematch)) startRematchInLink();
+          }
+        } else {
+          startMatch(gMode, false);
+        }
+        dirty = true;
+      }
+    } else if (gScreen == Screen::HowTo) {
+      if (ty >= sh - m - 52) { gScreen = Screen::Menu; dirty = true; }
     }
   }
 
@@ -475,73 +676,18 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
 }
 
 XSLATE_EXPORT(app_render) void app_render(void) {
-  Layout l = computeLayout();
-  gfx_clear(0);
-  gfx_header_band(gVsAi ? "GO 9X9 - VS AI" : "GO 9X9 - 2P");
-
-  int32_t sw = gfx_text_w(XSLATE_FONT_UI, gStatus);
-  gfx_draw_caps_centered(XSLATE_FONT_UI, (l.sw - sw) / 2, l.bodyTop + 6, 28, gStatus, 1);
-
-  char cap[80];
-  size_t p = 0;
-  p = x_append_str(cap, p, sizeof(cap), "CAP B:");
-  p = x_append_int(cap, p, sizeof(cap), gCapBlack, 0);
-  p = x_append_str(cap, p, sizeof(cap), " W:");
-  p = x_append_int(cap, p, sizeof(cap), gCapWhite, 0);
-  p = x_append_str(cap, p, sizeof(cap), "  |  WINS B:");
-  p = x_append_int(cap, p, sizeof(cap), (int32_t)gSave.blackWins, 0);
-  p = x_append_str(cap, p, sizeof(cap), " W:");
-  p = x_append_int(cap, p, sizeof(cap), (int32_t)gSave.whiteWins, 0);
-  int32_t cw = gfx_text_w(XSLATE_FONT_TILE, cap);
-  gfx_draw_caps_centered(XSLATE_FONT_TILE, (l.sw - cw) / 2, l.bodyTop + 36, 22, cap, 1);
-
-  // Outer frame
-  gfx_rect(l.boardX - 10, l.boardY - 10, l.boardSize + 20, l.boardSize + 20, 2, 1);
-
-  // Grid lines
-  for (int i = 0; i < N; ++i) {
-    gfx_line(l.boardX + i * l.step, l.boardY, l.boardX + i * l.step, l.boardY + l.boardSize, 1);
-    gfx_line(l.boardX, l.boardY + i * l.step, l.boardX + l.boardSize, l.boardY + i * l.step, 1);
+  switch (gScreen) {
+    case Screen::Menu: renderMenu(); break;
+    case Screen::Play: renderPlay(); break;
+    case Screen::Result: renderResult(); break;
+    case Screen::HowTo: renderHowTo(); break;
   }
-
-  // Star points (hoshi)
-  static constexpr int kStar[5][2] = {{2, 2}, {2, 6}, {4, 4}, {6, 2}, {6, 6}};
-  for (int i = 0; i < 5; ++i) {
-    int32_t sx = l.boardX + kStar[i][1] * l.step;
-    int32_t sy = l.boardY + kStar[i][0] * l.step;
-    gfx_fill_rect(sx - 3, sy - 3, 7, 7, 1);
-  }
-
-  // Stones
-  int32_t rad = (l.step * 44) / 100;
-  for (int r = 0; r < N; ++r) {
-    for (int c = 0; c < N; ++c) {
-      int32_t cx = l.boardX + c * l.step;
-      int32_t cy = l.boardY + r * l.step;
-      if (gBoard[r][c] == 1) {
-        drawDisc(cx, cy, rad, true, r == gLastR && c == gLastC);
-      } else if (gBoard[r][c] == 2) {
-        drawDisc(cx, cy, rad, false, r == gLastR && c == gLastC);
-      }
-      if (!gGameOver && r == gCurR && c == gCurC && gBoard[r][c] == 0) {
-        gfx_rect(cx - 8, cy - 8, 17, 17, 2, 1);
-      }
-    }
-  }
-
-  // Bottom bar: [PASS] [AI/2P] [NEW] [EXIT]
-  int32_t bx = l.margin;
-  drawButton(bx, l.btnY, l.btnW, l.btnH, "PASS", false);
-  bx += l.btnW + 8;
-  drawButton(bx, l.btnY, l.btnW, l.btnH, gVsAi ? "VS AI" : "2P", gVsAi != 0);
-  bx += l.btnW + 8;
-  drawButton(bx, l.btnY, l.btnW, l.btnH, "NEW", false);
-  bx += l.btnW + 8;
-  drawButton(bx, l.btnY, l.btnW, l.btnH, "EXIT", false);
-
-  gfx_commit(XSLATE_REFRESH_FAST);
 }
 
-XSLATE_EXPORT(app_on_exit) void app_on_exit(void) { saveStats(); }
+XSLATE_EXPORT(app_on_exit) void app_on_exit(void) {
+  if (gMode == Mode::Nearby) xlink_leave();
+  else link_stop();
+  saveAll();
+}
 
 }  // extern "C"

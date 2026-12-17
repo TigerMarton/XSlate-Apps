@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-17T20:07:45Z",
+  "updated_at": "2026-12-17T20:46:42Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -21,22 +21,23 @@
       "id": "battleship",
       "name": "BATTLESHIP",
       "category": "game",
-      "subcategory": "strategy",
-      "version": "1.0.0",
+      "subcategory": "board",
+      "version": "2.0.0",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.1.0",
       "author": "XSlate",
-      "summary": "Classic 10x10 naval strategy against a hunt-and-target AI. Switch between Radar and Fleet views, track sunken ships, and save stats.",
+      "summary": "Full Battleship with interactive fleet placement, hunt-and-target parity AI, Radar/Fleet toggle, and CrossPlay-compatible PLAY NEARBY wireless multiplayer.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [
-        "storage"
+        "storage",
+        "nearby"
       ],
-      "size_bytes": 4965,
-      "sha256": "794a7d1ffdb68f588362cad8ee6ea7defdc3a70c2b4331321381326384f6d8c0",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/battleship-1.0.0.xapp",
+      "size_bytes": 14722,
+      "sha256": "8a752df8367f55d421a2cb3a168ebb8ef8dd624018a42b1f17c86cd0b0e03e42",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/battleship-2.0.0.xapp",
       "icon_b64": "/////////////n////5////+f///gAH//gAAf/wAAD/8//8/+P//H/j//x/4//8f+P5/H/j4Hx/4wAMf+AAAH/gOcB/wPnwP4P5/B+P+f8fn///n4///x+P//8fj///H8///z/Hz/4/4gP4HyAB4A8AeAPPgfwH/+P/P//////8="
     },
     {
@@ -133,21 +134,22 @@
       "name": "GO",
       "category": "game",
       "subcategory": "board",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.1.0",
       "author": "XSlate",
-      "summary": "Classic 9x9 Go (Weiqi/Baduk) with captures, Ko rule, suicide guard, Chinese area scoring, vs AI or 2-player pass-and-play.",
+      "summary": "Full Go (9x9, 13x13, 19x19) with Chinese area scoring, dead-stone agreement, Handicap, Resume, 2P Pass & Play, and CrossPlay-compatible PLAY NEARBY.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [
-        "storage"
+        "storage",
+        "nearby"
       ],
-      "size_bytes": 5208,
-      "sha256": "3b02e72a0c211aa9f6541d7e6fc47c55a46efd589e0c5a098c2fa154d2961937",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/go-1.0.0.xapp",
+      "size_bytes": 18535,
+      "sha256": "c9a5dce9c2a96819beaf1936261043d7a4ef8fdec7eb9fad3191f51a84a511f8",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/go-2.0.0.xapp",
       "icon_b64": "//////////////////////j+fx/wfD4P8HgeD/B8Pg/4/D8f//////////////////////3//7/4fD4f8Hw+D/B8Pg/4fD4f/f//v//////////////////////4/D8f8Hw+D/B4Hg/wfD4P+P5/H/////////////////////8="
     },
     {
@@ -555,21 +557,22 @@
       "name": "YAHTZEE",
       "category": "game",
       "subcategory": "dice",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.1.0",
       "author": "XSlate",
-      "summary": "Classic 13-round Yahtzee with 5 holdable dice, 3 rolls per turn, upper-section bonus, and high score.",
+      "summary": "Full Hasbro Yahtzee (Upper +35 bonus, +100 Yahtzee bonuses, Joker rules) with exact-expectation AI, 2P Pass & Play, and CrossPlay-compatible PLAY NEARBY.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [
-        "storage"
+        "storage",
+        "nearby"
       ],
-      "size_bytes": 3745,
-      "sha256": "be185f6a8cd5dba53f04f1047fb8fa5f0a8be9167e413647a7413d7ba4f202e9",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/yahtzee-1.0.0.xapp",
+      "size_bytes": 16198,
+      "sha256": "6fe017d79ad7c310aa8cb20db50bd2559b7fc7080321242bdcaf5c063d61950b",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/yahtzee-2.0.0.xapp",
       "icon_b64": "///////////gAAAH4AAAB+f//+fn///n5///5+f/4CfkAOAn5ADgJ+f/4Cfn///n5///5+f//+fn/+An5ADgJ+QA4Cfn/+An5///5+f//+fn///n5//gJ+QA76fkAO+n5//gJ+f//+fn///n5///5+AAAAfgAAAH//////////8="
     },
     {

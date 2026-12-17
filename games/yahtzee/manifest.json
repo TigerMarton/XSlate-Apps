@@ -1,16 +1,16 @@
 {
   "id": "yahtzee",
   "name": "YAHTZEE",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "category": "game",
   "subcategory": "dice",
   "abi": 1,
-  "min_firmware": "2.0.0",
+  "min_firmware": "2.1.0",
   "author": "XSlate",
-  "description": "Classic 13-round Yahtzee with 5 holdable dice, 3 rolls per turn, upper-section bonus, and high score.",
+  "description": "Full Hasbro Yahtzee (Upper +35 bonus, +100 Yahtzee bonuses, Joker rules) with exact-expectation AI, 2P Pass & Play, and CrossPlay-compatible PLAY NEARBY.",
   "controls": ["touch", "buttons"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
+  "memory_kb": 256,
+  "permissions": ["storage", "nearby"],
   "entry": "app.wasm",
   "icon": "icon32.bin"
 }

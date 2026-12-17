@@ -1,16 +1,16 @@
 {
   "id": "go",
   "name": "GO",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "category": "game",
   "subcategory": "board",
   "abi": 1,
-  "min_firmware": "2.0.0",
+  "min_firmware": "2.1.0",
   "author": "XSlate",
-  "description": "Classic 9x9 Go (Weiqi/Baduk) with captures, Ko rule, suicide guard, Chinese area scoring, vs AI or 2-player pass-and-play.",
+  "description": "Full Go (9x9, 13x13, 19x19) with Chinese area scoring, dead-stone agreement, Handicap, Resume, 2P Pass & Play, and CrossPlay-compatible PLAY NEARBY.",
   "controls": ["touch", "buttons"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
+  "memory_kb": 512,
+  "permissions": ["storage", "nearby"],
   "entry": "app.wasm",
   "icon": "icon32.bin"
 }

@@ -1,16 +1,16 @@
 {
   "id": "battleship",
   "name": "BATTLESHIP",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "category": "game",
-  "subcategory": "strategy",
+  "subcategory": "board",
   "abi": 1,
-  "min_firmware": "2.0.0",
+  "min_firmware": "2.1.0",
   "author": "XSlate",
-  "description": "Classic 10x10 naval strategy against a hunt-and-target AI. Switch between Radar and Fleet views, track sunken ships, and save stats.",
+  "description": "Full Battleship with interactive fleet placement, hunt-and-target parity AI, Radar/Fleet toggle, and CrossPlay-compatible PLAY NEARBY wireless multiplayer.",
   "controls": ["touch", "buttons"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
+  "memory_kb": 256,
+  "permissions": ["storage", "nearby"],
   "entry": "app.wasm",
   "icon": "icon32.bin"
 }
