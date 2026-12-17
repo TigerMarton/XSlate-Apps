@@ -1,0 +1,16 @@
+{
+  "id": "trivia",
+  "name": "TRIVIA",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "quiz",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Multiple-choice trivia across Science, History, Geography, Literature, and Tech with streak and high-score tracking.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}

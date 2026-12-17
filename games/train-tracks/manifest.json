@@ -1,0 +1,16 @@
+{
+  "id": "train-tracks",
+  "name": "TRAIN TRACKS",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "puzzle",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Route a continuous railway from station A to B matching every row and column track count. Includes Hint and solved streak.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}

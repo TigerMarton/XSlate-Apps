@@ -1,0 +1,16 @@
+{
+  "id": "wavelength",
+  "name": "WAVELENGTH",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "party",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Party spectrum guessing game. The Psychic peeks at the hidden target and gives a clue; the team dials in the exact spot.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}

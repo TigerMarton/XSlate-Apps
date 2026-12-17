@@ -1,0 +1,16 @@
+{
+  "id": "jaipur",
+  "name": "JAIPUR",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "cards",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Fast-paced 2-player market trading card game vs AI. Collect goods, trade with camels, and sell sets for high-value tokens.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}
