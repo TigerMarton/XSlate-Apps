@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "../../sdk/xslate_api.h"
+#include "../../sdk/xslate_link.h"
 #include "../../sdk/xslate_ui.h"
 #include "ConnectFourBrain.h"
 #include "ConnectFourCore.h"
@@ -30,7 +31,6 @@ struct SaveData {
 };
 
 static constexpr uint32_t kSaveMagic = 0x43345632u;  // "C4V2"
-static constexpr int32_t kGameIdConnectFour = 0x0201;
 static constexpr int kDiscsPerSide = c4::kCells / 2;
 
 static Screen gScreen = Screen::Menu;
@@ -45,6 +45,7 @@ static int gHowToPage = 0;
 // Nearby LinkPlay state
 static int gLinkPhase = 0;  // 0=Off, 1=Searching, 2=YourTurn, 3=TheirTurn, 4=Ended
 static char gPeerName[24] = "";
+static XSlateRematch gRematch = {0, 0, 0};
 
 static uint32_t gRng = 0x43463231u;
 static inline uint32_t rngNext() {
@@ -57,72 +58,6 @@ static inline uint32_t rngNext() {
 }
 
 static SaveData gSave = {kSaveMagic, 0, 0, 0, -1, {-1, -1, -1, -1}, {}, 0, 2, {0, 0}};
-
-// 64x16 LightGray 25% dither tile (128 bytes) for fast CrossPlay board slab rendering
-static uint8_t gLightDitherTile[8 * 16];
-static bool gDitherInit = false;
-
-static void ensureDitherTile() {
-  if (gDitherInit) return;
-  for (int row = 0; row < 16; ++row) {
-    uint8_t b = 0x00;
-    if ((row & 3) == 0) b = 0x88;       // pixel at col 0, 4
-    else if ((row & 3) == 2) b = 0x22;  // pixel at col 2, 6
-    for (int i = 0; i < 8; ++i) gLightDitherTile[row * 8 + i] = b;
-  }
-  gDitherInit = true;
-}
-
-static void fillLightDither(int32_t x, int32_t y, int32_t w, int32_t h) {
-  ensureDitherTile();
-  gfx_fill_rect(x, y, w, h, 0);
-  for (int32_t yy = 0; yy < h; yy += 16) {
-    int32_t bh = std::min<int32_t>(16, h - yy);
-    for (int32_t xx = 0; xx < w; xx += 64) {
-      int32_t bw = std::min<int32_t>(64, w - xx);
-      gfx_blit_1bpp(gLightDitherTile, bw, bh, x + xx, y + yy, 1);
-    }
-  }
-}
-
-// Draws a CrossPlay-style disc: dark = solid black, light = white with heavy black ring
-static void drawRingDisc(int32_t cx, int32_t cy, int32_t radius, int32_t weight, bool dark) {
-  if (dark) {
-    gfx_fill_circle(cx, cy, radius, 1);
-  } else {
-    gfx_fill_circle(cx, cy, radius, 1);
-    if (radius > weight) {
-      gfx_fill_circle(cx, cy, radius - weight, 0);
-    }
-  }
-}
-
-// Draws a dimmed/dithered circle for unavailable lip slots
-static void drawDimmedDisc(int32_t cx, int32_t cy, int32_t radius) {
-  gfx_fill_circle(cx, cy, radius, 0);
-  const int32_t r2 = radius * radius;
-  for (int32_t dy = -radius; dy <= radius; ++dy) {
-    for (int32_t dx = -radius; dx <= radius; ++dx) {
-      if (dx * dx + dy * dy <= r2 && ((dx + dy) & 1) == 0) {
-        gfx_pixel(cx + dx, cy + dy, 1);
-      }
-    }
-  }
-}
-
-// Thick brush line through the 4 winning discs, matching ConnectFourScreens.cpp
-static void drawThickLine(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t weight, int32_t black) {
-  int32_t dx = x1 > x0 ? x1 - x0 : x0 - x1;
-  int32_t dy = y1 > y0 ? y1 - y0 : y0 - y1;
-  int32_t steps = dx > dy ? dx : dy;
-  if (steps == 0) steps = 1;
-  int32_t half = weight / 2;
-  for (int32_t step = 0; step <= steps; ++step) {
-    int32_t x = x0 + ((x1 - x0) * step) / steps;
-    int32_t y = y0 + ((y1 - y0) * step) / steps;
-    gfx_fill_rect(x - half, y - half, weight, weight, black);
-  }
-}
 
 static void saveStats() { fs_write("c4_v2.sav", &gSave, (int32_t)sizeof(gSave)); }
 
@@ -233,19 +168,28 @@ static uint8_t openColumnsMask(const c4::Game& g) {
   return mask;
 }
 
+static void startRematchInLink() {
+  gSeat = link_is_first() ? c4::kLight : c4::kDark;
+  c4::start(gGame);
+  gResultRecorded = false;
+  xlink_rematch_reset(&gRematch);
+  gScreen = Screen::Play;
+}
+
 static void startMatch(Mode mode) {
-  link_stop();
+  xlink_leave();
   gMode = mode;
   c4::start(gGame);
   gSeat = c4::kLight;
   gResultRecorded = false;
   gAiPending = false;
   gAiRendered = false;
-  gLinkPhase = 0;
+  gLinkPhase = XSLATE_LINK_OFF;
   gPeerName[0] = '\0';
+  xlink_rematch_reset(&gRematch);
   if (gMode == Mode::Nearby) {
-    if (link_start(kGameIdConnectFour)) {
-      gLinkPhase = 1;
+    if (link_start(XSLATE_GAME_ID_CONNECT_FOUR)) {
+      gLinkPhase = XSLATE_LINK_SEARCHING;
     }
   }
   gScreen = Screen::Play;
@@ -294,7 +238,7 @@ static void drawBoardSlab(const BoardGeom& g, const c4::Game& game, uint8_t wait
                           const int* markLine) {
   int32_t slabH = g.gridH + g.lipH;
   gfx_rect(g.left - g.frame, g.lipTop - g.frame, g.gridW + g.frame * 2, slabH + g.frame * 2, g.frame, 1);
-  fillLightDither(g.left, g.lipTop, g.gridW, slabH);
+  xui_fill_dither(g.left, g.lipTop, g.gridW, slabH, 0);
 
   int32_t discRad = (g.cell * 26) / 64;
   int32_t ringW = std::max<int32_t>(3, (g.cell * 4) / 64);
@@ -306,9 +250,9 @@ static void drawBoardSlab(const BoardGeom& g, const c4::Game& game, uint8_t wait
       int32_t cx = g.left + col * g.cell + g.cell / 2;
       int32_t cy = g.lipTop + g.lipH / 2;
       if ((waitingMask & (1u << col)) != 0) {
-        drawRingDisc(cx, cy, lipRad, ringW, seat == c4::kDark);
+        xui_draw_ring_disc(cx, cy, lipRad, ringW, seat == c4::kDark ? 1 : 0);
       } else {
-        drawDimmedDisc(cx, cy, lipRad);
+        xui_draw_dimmed_disc(cx, cy, lipRad);
       }
     }
     gfx_fill_rect(g.left, g.gridTop - 3, g.gridW, 3, 1);
@@ -323,7 +267,7 @@ static void drawBoardSlab(const BoardGeom& g, const c4::Game& game, uint8_t wait
       gfx_fill_circle(cx, cy, discRad, 0);
       uint8_t piece = game.cell[col][row];
       if (piece != c4::kEmpty) {
-        drawRingDisc(cx, cy, discRad, ringW, piece == c4::kDark);
+        xui_draw_ring_disc(cx, cy, discRad, ringW, piece == c4::kDark ? 1 : 0);
       }
     }
   }
@@ -350,7 +294,7 @@ static void drawBoardSlab(const BoardGeom& g, const c4::Game& game, uint8_t wait
     int32_t y0 = g.gridTop + (c4::kRows - 1 - r0) * g.cell + g.cell / 2;
     int32_t x1 = g.left + c1 * g.cell + g.cell / 2;
     int32_t y1 = g.gridTop + (c4::kRows - 1 - r1) * g.cell + g.cell / 2;
-    drawThickLine(x0, y0, x1, y1, 7, darkWin ? 0 : 1);
+    xui_draw_thick_line(x0, y0, x1, y1, 7, darkWin ? 0 : 1);
   }
 }
 
@@ -358,7 +302,7 @@ static void drawMiniSlab(int32_t left, int32_t top, int32_t cell, const uint8_t*
   int32_t w = cell * c4::kColumns;
   int32_t h = cell * c4::kRows;
   gfx_rect(left - 3, top - 3, w + 6, h + 6, 3, 1);
-  fillLightDither(left, top, w, h);
+  xui_fill_dither(left, top, w, h, 0);
   int32_t rad = std::max<int32_t>(4, (cell * 26) / 64);
   for (int col = 0; col < c4::kColumns; ++col) {
     for (int row = 0; row < c4::kRows; ++row) {
@@ -367,7 +311,7 @@ static void drawMiniSlab(int32_t left, int32_t top, int32_t cell, const uint8_t*
       gfx_fill_circle(cx, cy, rad, 0);
       uint8_t p = cells[col * c4::kRows + row];
       if (p != c4::kEmpty) {
-        drawRingDisc(cx, cy, rad, 2, p == c4::kDark);
+        xui_draw_ring_disc(cx, cy, rad, 2, p == c4::kDark ? 1 : 0);
       }
     }
   }
@@ -452,20 +396,14 @@ static void renderPlay() {
   gfx_header_band(gMode == Mode::Nearby ? "CONNECT FOUR - NEARBY"
                                         : (gMode == Mode::PassAndPlay ? "CONNECT FOUR - 2P" : "CONNECT FOUR"));
 
-  if (gMode == Mode::Nearby && gLinkPhase == 1) {
-    gfx_rect(m, top + 60, full, 260, 3, 1);
-    xui_draw_wrapped(XSLATE_FONT_UI, m + 18, top + 84, full - 36, 96, "LOOKING FOR A PLAYER...", 1, 1);
-    xui_draw_wrapped(XSLATE_FONT_TILE, m + 18, top + 188, full - 36, 108,
-                     "OPEN CONNECT FOUR -> PLAY NEARBY ON ANOTHER XSLATE DEVICE.", 1, 1);
-    xui_draw_button(m, sh - m - 52, full, 52, "CANCEL", 1, XSLATE_FONT_UI);
+  if (gMode == Mode::Nearby && gLinkPhase == XSLATE_LINK_SEARCHING) {
+    xui_draw_link_searching("CONNECT FOUR");
     gfx_commit(XSLATE_REFRESH_FAST);
     return;
   }
 
-  if (gMode == Mode::Nearby && gLinkPhase == 4) {
-    gfx_rect(m, top + 80, full, 200, 3, 1);
-    xui_draw_wrapped(XSLATE_FONT_UI, m + 18, top + 110, full - 36, 140, "OPPONENT DISCONNECTED.", 1, 1);
-    xui_draw_button(m, sh - m - 52, full, 52, "BACK TO MENU", 1, XSLATE_FONT_UI);
+  if (gMode == Mode::Nearby && (gLinkPhase == XSLATE_LINK_OVER || gRematch.peer_left)) {
+    xui_draw_link_disconnected(gRematch.peer_left ? "OPPONENT LEFT THE MATCH." : "OPPONENT DISCONNECTED.");
     gfx_commit(XSLATE_REFRESH_FAST);
     return;
   }
@@ -503,7 +441,7 @@ static void renderPlay() {
     std::snprintf(lead, sizeof(lead), "%d", held);
     gfx_draw_caps_centered(XSLATE_FONT_TILE, bg.left, cy - 10, 20, lead, 1);
     for (int i = 0; i < held; ++i) {
-      drawRingDisc(bg.left + 38 + smallR + i * dotPitch, cy, smallR, 2, side == c4::kDark);
+      xui_draw_ring_disc(bg.left + 38 + smallR + i * dotPitch, cy, smallR, 2, side == c4::kDark ? 1 : 0);
     }
   }
 
@@ -566,7 +504,14 @@ static void renderResult() {
   int32_t btnH = 52;
   int32_t doneY = sh - m - btnH;
   int32_t againY = doneY - btnH - 10;
-  xui_draw_button(m, againY, full, btnH, "PLAY AGAIN", 1, XSLATE_FONT_UI);
+  const char* againLbl = "PLAY AGAIN";
+  if (gMode == Mode::Nearby) {
+    if (gRematch.peer_left || gLinkPhase == XSLATE_LINK_OVER) againLbl = "OPPONENT LEFT";
+    else if (gRematch.we_asked) againLbl = "WAITING FOR REMATCH...";
+    else if (gRematch.they_asked) againLbl = "ACCEPT REMATCH";
+  }
+  xui_draw_button(m, againY, full, btnH, againLbl,
+                  (gMode == Mode::Nearby && (gRematch.we_asked || gRematch.peer_left)) ? 0 : 1, XSLATE_FONT_UI);
   xui_draw_button(m, doneY, full, btnH, "DONE", 0, XSLATE_FONT_UI);
   gfx_commit(XSLATE_REFRESH_FAST);
 }
@@ -603,7 +548,7 @@ static void renderHowTo() {
   int32_t fy = top + 148 + std::max<int32_t>(28, (btnY - (top + 148) - fragW) / 2);
 
   gfx_rect(fx - 4, fy - 4, fragW + 8, fragW + 8, 4, 1);
-  fillLightDither(fx, fy, fragW, fragW);
+  xui_fill_dither(fx, fy, fragW, fragW, 0);
   int32_t rad = (cell * 26) / 64;
   for (int r = 0; r < 4; ++r) {
     for (int c = 0; c < 4; ++c) {
@@ -611,15 +556,15 @@ static void renderHowTo() {
       int32_t cy = fy + r * cell + cell / 2;
       gfx_fill_circle(cx, cy, rad, 0);
       char ch = kBoards[gHowToPage][r][c];
-      if (ch == 'L' || ch == 'D') drawRingDisc(cx, cy, rad, 4, ch == 'D');
+      if (ch == 'L' || ch == 'D') xui_draw_ring_disc(cx, cy, rad, 4, ch == 'D' ? 1 : 0);
     }
   }
   if (gHowToPage == 0) {
-    drawRingDisc(fx + cell + cell / 2, fy - 24, 14, 3, false);
+    xui_draw_ring_disc(fx + cell + cell / 2, fy - 24, 14, 3, 0);
   } else if (gHowToPage == 1) {
-    drawThickLine(fx + cell / 2, fy + 3 * cell + cell / 2, fx + 3 * cell + cell / 2, fy + cell / 2, 7, 1);
+    xui_draw_thick_line(fx + cell / 2, fy + 3 * cell + cell / 2, fx + 3 * cell + cell / 2, fy + cell / 2, 7, 1);
   } else {
-    drawDimmedDisc(fx + cell / 2, fy - 24, 14);
+    xui_draw_dimmed_disc(fx + cell / 2, fy - 24, 14);
   }
 
   xui_draw_button(m, btnY, full, 52, gHowToPage < 2 ? "NEXT" : "GOT IT", 1, XSLATE_FONT_UI);
@@ -642,7 +587,8 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
       sys_leave();
       return;
     }
-    link_stop();
+    if (gMode == Mode::Nearby) xlink_leave();
+    else link_stop();
     gAiPending = false;
     gScreen = Screen::Menu;
     sys_request_update();
@@ -694,6 +640,14 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
         }
         dirty = true;
       }
+    }
+
+    int32_t rm = xlink_rematch_poll(&gRematch);
+    if (rm == 1) {
+      startRematchInLink();
+      dirty = true;
+    } else if (rm == 2 || rm == 3) {
+      dirty = true;
     }
   }
 
@@ -777,11 +731,20 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
       int32_t doneY = sh - m - btnH;
       int32_t againY = doneY - btnH - 10;
       if (ty >= doneY) {
-        link_stop();
+        if (gMode == Mode::Nearby) xlink_leave();
+        else link_stop();
         gScreen = Screen::Menu;
         dirty = true;
       } else if (ty >= againY && ty < doneY) {
-        startMatch(gMode);
+        if (gMode == Mode::Nearby) {
+          if (!gRematch.peer_left && gLinkPhase != XSLATE_LINK_OVER && !gRematch.we_asked) {
+            if (xlink_rematch_propose(&gRematch)) {
+              startRematchInLink();
+            }
+          }
+        } else {
+          startMatch(gMode);
+        }
         dirty = true;
       }
     } else if (gScreen == Screen::HowTo) {
@@ -806,7 +769,8 @@ XSLATE_EXPORT(app_render) void app_render(void) {
 }
 
 XSLATE_EXPORT(app_on_exit) void app_on_exit(void) {
-  link_stop();
+  if (gMode == Mode::Nearby) xlink_leave();
+  else link_stop();
   saveStats();
 }
 

@@ -18,6 +18,7 @@ Include:
 
 ## 3. Guidelines for Great E-Ink Apps
 - **Dynamic Layout & Text Safety (`sdk/xslate_ui.h`):** Always compute positions from `gfx_screen_w()` / `gfx_screen_h()` and `gfx_font_metric(...)`, and use `xui_draw_wrapped()`, `xui_draw_fitted_centered()`, and `xui_draw_button()` from `sdk/xslate_ui.h` so text never overflows cards, grid cells, or buttons on EEGO A4 (`552×768`), X4 Pro (`480×800`), or BOOX Picco (`480×800`).
+- **LinkPlay Wire Compatibility (`sdk/xslate_link.h`):** Use official `XSLATE_GAME_ID_*` IDs (or `>= 0x8000` for new community games), `static_assert` the wire struct size against CrossPlay when interoperating, and use `xui_draw_link_searching()` / `xlink_rematch_*` for consistent lobbies and rematches.
 - **Always Provide an Exit Path:** Handle `input_was_pressed(XSLATE_BTN_BACK)` AND include a visible on-screen `EXIT` button calling `sys_leave()`.
 - **Minimal Refreshes:** Only call `sys_request_update()` when state actually changes; use `XSLATE_REFRESH_FAST` for interactive updates.
 - **No External Libc:** Keep `-nostdlib -fno-builtin` (handled automatically by `sdk/build_xapp.sh`) and use `sdk/xslate_fmt.h` helpers.

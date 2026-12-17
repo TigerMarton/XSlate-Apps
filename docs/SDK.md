@@ -53,6 +53,11 @@ Always include `../../sdk/xslate_ui.h` for buttons, grid cells, status banners, 
 | `xui_draw_fitted_centered(max_font, x, y, w, h, text, black)` | Auto-steps down font (`HUGE → LARGE → UI → TILE`) until both text width and `INK_HEIGHT` fit inside `(w-8, h-6)`, then draws centered |
 | `xui_draw_wrapped(font, x, y, w, h, text, black, centered)` | Word-wraps inside `[x, x+w) × [y, y+h)`, breaks overlong tokens, honors `\n`, and automatically steps down font size if wrapped lines would exceed `h` |
 | `xui_draw_button(x, y, w, h, label, inv, max_font)` | Draws a bordered/filled button with auto-fitted label text |
+| `xui_fill_dither(x, y, w, h, dark)` | Fast 1bpp tiled light-gray (`dark=0`) or dark-gray (`dark=1`) dither fill for board slabs and disabled areas |
+| `xui_draw_ring_disc(cx, cy, r, weight, dark)` | CrossPlay-style disc/stone (solid black or white with heavy black ring) |
+| `xui_draw_dimmed_disc(cx, cy, r)` | Dimmed 50% dithered circle for unavailable slots |
+| `xui_draw_thick_line(x0, y0, x1, y1, weight, black)` | Thick square-brush line with uniform weight on diagonals |
+| `xui_draw_link_searching(game_name)` / `xui_draw_link_disconnected(reason)` | Uniform word-wrapped LinkPlay lobby and disconnect screens |
 
 ### Input (Touch + Hardware Buttons)
 | Function | Description |
@@ -75,6 +80,13 @@ Files are jailed strictly to `/.crosspoint/app-data/<id>/<name>` (max 64 KB per 
 | `int32_t net_is_connected(void)` | Returns `1` if `"network"` is granted and Wi-Fi is connected, else `0` |
 | `int32_t net_last_status(void)` | Last HTTP status code (e.g. `200`, `404`), or `0` |
 | `int32_t net_http_get(url, out_buf, cap)` | HTTPS/HTTP GET streaming up to `min(cap-1, 32768)` bytes (null-terminated). Returns bytes read `>= 0`, or negative error (`-1` denied, `-2` offline, `-3` bad URL/cap, `-4` low heap, `-5` HTTP error) |
+
+### Optional LinkPlay / Nearby ESP-NOW (`sdk/xslate_link.h`, requires `"nearby"` permission)
+Include `../../sdk/xslate_link.h` for the official CrossPlay `XSLATE_GAME_ID_*` registry (use `>= 0x8000` for brand-new community games) and native two-sided rematch negotiation:
+- `link_start(game_id)`, `link_update()` (`0=Off, 1=Searching, 2=YourTurn, 3=TheirTurn, 4=Over`), `link_is_first()`, `link_peer_name(out, cap)`
+- `link_send(buf, len)`, `link_recv(buf, cap)` — exchange shared game state structs (`<= 192` bytes; `static_assert` size & validate with `plausible()` for CrossPlay parity)
+- `link_say(note)`, `link_take_say()` — 1-byte out-of-band `Say` channel (`XSLATE_LINK_NOTE_PLAY_AGAIN = 1`, `XSLATE_LINK_NOTE_LEAVING = 2`) wrapped by `xlink_rematch_propose()` / `xlink_rematch_poll()` / `xlink_leave()`
+- `link_stop()` — tears down the ESP-NOW session (auto-sleep is automatically suppressed while a LinkPlay session is active)
 
 ### System
 - `int32_t sys_millis(void)` — Milliseconds since boot

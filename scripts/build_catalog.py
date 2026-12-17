@@ -26,7 +26,7 @@ KNOWN_IMPORTS = {
     "xslate.sys_request_update", "xslate.sys_prevent_sleep", "xslate.sys_leave", "xslate.sys_log",
     "xslate.net_is_connected", "xslate.net_last_status", "xslate.net_http_get", "xslate.net_download_file",
     "xslate.link_start", "xslate.link_update", "xslate.link_is_first", "xslate.link_peer_name",
-    "xslate.link_send", "xslate.link_recv", "xslate.link_stop",
+    "xslate.link_send", "xslate.link_recv", "xslate.link_say", "xslate.link_take_say", "xslate.link_stop",
     "wasi_snapshot_preview1.proc_exit", "wasi_snapshot_preview1.fd_write",
     "wasi_snapshot_preview1.fd_close", "wasi_snapshot_preview1.fd_seek",
     "wasi_snapshot_preview1.clock_time_get", "wasi_snapshot_preview1.random_get",
@@ -35,11 +35,12 @@ KNOWN_IMPORTS = {
 }
 
 
-def verify_wasm_imports(xapp_path: Path) -> None:
+def verify_wasm_imports(xapp_path: Path, permissions: list[str]) -> None:
     with zipfile.ZipFile(xapp_path) as zf:
         wasm = zf.read("app.wasm")
     pos = 8
     bad = []
+    imported = set()
     while pos < len(wasm):
         sec_id = wasm[pos]; pos += 1
         size = 0; shift = 0
@@ -82,11 +83,21 @@ def verify_wasm_imports(xapp_path: Path) -> None:
                 elif kind == 3:
                     pos += 2
                 sym = f"{mod}.{name}"
+                imported.add(sym)
                 if sym not in KNOWN_IMPORTS:
                     bad.append(sym)
         pos = end
     if bad:
         raise RuntimeError(f"{xapp_path.name} has unsupported WASM imports: {bad}")
+    perms = set(permissions)
+    if any(s.startswith("xslate.link_") for s in imported) and "nearby" not in perms:
+        raise RuntimeError(f"{xapp_path.name} imports link_* without 'nearby' permission in manifest.json")
+    if any(s.startswith("xslate.net_") for s in imported) and "network" not in perms:
+        raise RuntimeError(f"{xapp_path.name} imports net_* without 'network' permission in manifest.json")
+    if any(s.startswith("xslate.fs_") for s in imported) and "storage" not in perms:
+        raise RuntimeError(f"{xapp_path.name} imports fs_* without 'storage' permission in manifest.json")
+    if "xslate.sys_prevent_sleep" in imported and "prevent_sleep" not in perms:
+        raise RuntimeError(f"{xapp_path.name} imports sys_prevent_sleep without 'prevent_sleep' permission in manifest.json")
 
 ROOT = Path(__file__).resolve().parent.parent
 SDK_BUILD = ROOT / "sdk" / "build_xapp.sh"
@@ -112,7 +123,7 @@ for folder_name, expected_cat in (("games", "game"), ("apps", "app")):
         out_name = f"{pkg_id}-{ver}.xapp"
         out_path = DIST / out_name
         subprocess.run([str(SDK_BUILD), str(app_dir), str(out_path)], check=True)
-        verify_wasm_imports(out_path)
+        verify_wasm_imports(out_path, m.get("permissions", []))
         raw = out_path.read_bytes()
         sha = hashlib.sha256(raw).hexdigest()
         icon_b64 = ""
