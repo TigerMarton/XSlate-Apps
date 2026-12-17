@@ -1,115 +1,271 @@
+#include <cstdio>
+#include <cstring>
+#include <cstdlib>
 #include "../../sdk/xslate_api.h"
-#include "../../sdk/xslate_fmt.h"
+#include "../../sdk/xslate_ui.h"
+#include "ForeheadCore.h"
+
+namespace fh = forehead;
 
 namespace {
 
-static constexpr int kNumDecks = 6;
-static constexpr int kWordsPerDeck = 12;
-static const char* kDeckNames[kNumDecks] = {"ANIMALS", "MOVIES", "FOOD", "PLACES", "ACTIONS", "OBJECTS"};
-
-static const char* kDecks[kNumDecks][kWordsPerDeck] = {
-    {"PENGUIN", "GIRAFFE", "OCTOPUS", "KANGAROO", "FLAMINGO", "CHAMELEON",
-     "HEDGEHOG", "DOLPHIN", "ELEPHANT", "CHEETAH", "PLATYPUS", "PEACOCK"},
-    {"TITANIC", "INCEPTION", "JURASSIC", "AVATAR", "GLADIATOR", "MATRIX",
-     "FROZEN", "JAWS", "ROCKY", "ALADDIN", "SHREK", "INTERSTELLAR"},
-    {"SUSHI", "LASAGNA", "CROISSANT", "AVOCADO", "PANCAKE", "TIRAMISU",
-     "BURRITO", "PRETZEL", "RAMEN", "WAFFLE", "POPCORN", "CHURRO"},
-    {"PYRAMIDS", "TOKYO", "PARIS", "ANTARCTICA", "AMAZON", "EVEREST",
-     "VENICE", "HAWAII", "SAHARA", "LONDON", "ICELAND", "MARS"},
-    {"JUGGLING", "SURFING", "SNORING", "WHISTLING", "SKATING", "CLIMBING",
-     "DANCING", "FISHING", "COOKING", "BOWLING", "SWIMMING", "PAINTING"},
-    {"UMBRELLA", "COMPASS", "TELESCOPE", "GUITAR", "BACKPACK", "BICYCLE",
-     "LANTERN", "HAMMOCK", "ANCHOR", "TOASTER", "CAMERA", "VIOLIN"},
+enum class Screen : uint8_t {
+  Title = 0,
+  Categories,
+  Ready,
+  Playing,
+  Results,
+  Rules,
 };
 
-enum {
-  STATE_MENU = 0,
-  STATE_PLAY = 1,
-  STATE_DONE = 2,
-};
-
-struct SaveData {
+struct SaveBlob {
   uint32_t magic;
-  uint32_t bestScore;
+  uint8_t roundLenIdx;
+  uint8_t lastCat;
+  uint8_t pad[2];
+  fh::Record record;
+  uint8_t mask[fh::Deck::kMaskBytes];
 };
+constexpr uint32_t kSaveMagic = 0x46484432u;  // "FHD2"
 
-static uint32_t gRng = 0x464F5245u;
-static inline uint32_t rngNext() {
-  uint32_t x = gRng;
-  x ^= x << 13;
-  x ^= x >> 17;
-  x ^= x << 5;
-  gRng = x ? x : 0x65748392u;
-  return gRng;
+int gW = 480, gH = 800;
+Screen gScreen = Screen::Title;
+int gRoundLenIdx = 1;  // 60s default
+int gCat = 0;
+int gCatPage = 0;
+int gResPage = 0;
+
+fh::Deck gDeck;
+fh::Record gRec{};
+fh::Round gRound;
+fh::Rng gRng(0x464F5245u);
+
+int32_t gRoundEndMs = 0;
+int gLastBarSegs = -1;
+int gRefreshMode = XSLATE_REFRESH_FULL;
+
+void requestDraw(int mode = XSLATE_REFRESH_FAST) {
+  if (mode > gRefreshMode) gRefreshMode = mode;
+  sys_request_update();
 }
 
-static int gState = STATE_MENU;
-static int gDeckIdx = 0;
-static uint8_t gOrder[kWordsPerDeck];
-static int gWordPos = 0;
-static int gScore = 0;
-static int gPassed = 0;
-static int32_t gStartMs = 0;
-static int32_t gLastSec = -1;
-static SaveData gSave = {0x464F5245u, 0};
+void saveState() {
+  SaveBlob b{};
+  b.magic = kSaveMagic;
+  b.roundLenIdx = static_cast<uint8_t>(gRoundLenIdx);
+  b.lastCat = static_cast<uint8_t>(gCat);
+  b.record = gRec;
+  std::memcpy(b.mask, gDeck.mask(), sizeof(b.mask));
+  fs_write("save.bin", &b, static_cast<int32_t>(sizeof(b)));
+}
 
-static void saveStats() { fs_write("stats.bin", &gSave, (int32_t)sizeof(gSave)); }
-
-static void loadStats() {
-  SaveData tmp;
-  if (fs_read("stats.bin", &tmp, (int32_t)sizeof(tmp)) == (int32_t)sizeof(tmp) && tmp.magic == 0x464F5245u) {
-    gSave = tmp;
+void loadState() {
+  SaveBlob b{};
+  if (fs_read("save.bin", &b, static_cast<int32_t>(sizeof(b))) == static_cast<int32_t>(sizeof(b)) &&
+      b.magic == kSaveMagic) {
+    gRoundLenIdx = b.roundLenIdx % fh::kRoundLengthCount;
+    gCat = b.lastCat % fh::kCategoryCount;
+    gRec = b.record;
+    gDeck.setMask(b.mask);
   }
 }
 
-static int32_t remSec() {
-  int32_t rem = 60 - (sys_millis() - gStartMs) / 1000;
-  return rem < 0 ? 0 : rem;
+void startRound() {
+  gRng = fh::Rng(static_cast<uint32_t>(sys_millis()) ^ static_cast<uint32_t>(sys_seed()) ^ gRng.state());
+  const int lenSec = fh::kRoundLengths[gRoundLenIdx];
+  gRound.begin(gCat, lenSec, gDeck, gRng);
+  gRoundEndMs = sys_millis() + lenSec * 1000;
+  gLastBarSegs = fh::kBarSegments;
+  sys_prevent_sleep(1);
+  gScreen = Screen::Playing;
+  saveState();
+  requestDraw(XSLATE_REFRESH_FULL);
 }
 
-static void startDeck(int d) {
-  gDeckIdx = d;
-  for (int i = 0; i < kWordsPerDeck; ++i) gOrder[i] = (uint8_t)i;
-  for (int i = kWordsPerDeck - 1; i > 0; --i) {
-    int j = (int)(rngNext() % (uint32_t)(i + 1));
-    uint8_t t = gOrder[i];
-    gOrder[i] = gOrder[j];
-    gOrder[j] = t;
-  }
-  gWordPos = 0;
-  gScore = 0;
-  gPassed = 0;
-  gStartMs = sys_millis();
-  gLastSec = 60;
-  gState = STATE_PLAY;
+void finishRound() {
+  gRound.expire();
+  sys_prevent_sleep(0);
+  gRec.push(gCat, gRound.score());
+  gResPage = 0;
+  gScreen = Screen::Results;
+  saveState();
+  requestDraw(XSLATE_REFRESH_FULL);
 }
 
-static void finishRound() {
-  gState = STATE_DONE;
-  if ((uint32_t)gScore > gSave.bestScore) {
-    gSave.bestScore = (uint32_t)gScore;
-    saveStats();
-  }
+bool hit(int x, int y, int rx, int ry, int rw, int rh) {
+  return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
 }
 
-static void advanceCard(bool correct) {
-  if (correct) gScore++;
-  else gPassed++;
-  gWordPos++;
-  if (gWordPos >= kWordsPerDeck) {
-    finishRound();
-  }
+void drawTitle() {
+  gfx_clear(0);
+  xui_draw_fitted_centered(XSLATE_FONT_HUGE, 20, 44, gW - 40, 88, "FOREHEAD", 1);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 24, 140, gW - 48, 30, "17 DECKS · 2,474 WORDS", 1);
+  gfx_fill_rect(60, 178, gW - 120, 2, 1);
+
+  char stat[64];
+  std::snprintf(stat, sizeof(stat), "ROUNDS: %d  BEST: %d  WORDS: %d", gRec.rounds, gRec.best, gRec.words);
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, 16, 192, gW - 32, 24, stat, 1);
+
+  const int bx = 48, bw = gW - 96, bh = 56, gap = 14;
+  int y = 232;
+  char playLbl[48];
+  std::snprintf(playLbl, sizeof(playLbl), "PLAY: %s", fh::kCategories[gCat].title);
+  xui_draw_button(bx, y, bw, bh, playLbl, 1, XSLATE_FONT_UI);
+  y += bh + gap;
+
+  xui_draw_button(bx, y, bw, bh, "CHOOSE CATEGORY (17)", 0, XSLATE_FONT_UI);
+  y += bh + gap;
+
+  char lenLbl[40];
+  std::snprintf(lenLbl, sizeof(lenLbl), "ROUND TIME: %ds", fh::kRoundLengths[gRoundLenIdx]);
+  xui_draw_button(bx, y, bw, bh, lenLbl, 0, XSLATE_FONT_UI);
+  y += bh + gap;
+
+  xui_draw_button(bx, y, bw, bh, "HOW TO PLAY", 0, XSLATE_FONT_UI);
+
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, 20, gH - 36, gW - 40, 24, "BACK TO EXIT", 1);
 }
 
-static void drawButton(int32_t x, int32_t y, int32_t w, int32_t h, const char* label, bool inv, int32_t font = XSLATE_FONT_UI) {
-  if (inv) {
-    gfx_fill_rect(x, y, w, h, 1);
-  } else {
-    gfx_fill_rect(x, y, w, h, 0);
-    gfx_rect(x, y, w, h, 2, 1);
+void drawCategories() {
+  gfx_clear(0);
+  xui_draw_button(14, 14, 96, 40, "< BACK", 0, XSLATE_FONT_TILE);
+  const int perPage = 6;
+  const int totalPages = (fh::kCategoryCount + perPage - 1) / perPage;
+  char hdr[40];
+  std::snprintf(hdr, sizeof(hdr), "DECKS (%d/%d)", gCatPage + 1, totalPages);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 118, 14, gW - 132, 40, hdr, 1);
+  gfx_fill_rect(14, 62, gW - 28, 2, 1);
+
+  const int rowH = (gH - 152) / perPage;
+  const int start = gCatPage * perPage;
+  for (int i = 0; i < perPage; ++i) {
+    const int ci = start + i;
+    if (ci >= fh::kCategoryCount) break;
+    const int ry = 72 + i * rowH;
+    const bool sel = (ci == gCat);
+    gfx_fill_rect(16, ry, gW - 32, rowH - 8, sel ? 1 : 0);
+    gfx_rect(16, ry, gW - 32, rowH - 8, 2, 1);
+
+    char t1[48], t2[64];
+    std::snprintf(t1, sizeof(t1), "%s (%d)", fh::kCategories[ci].title, gDeck.remainingIn(ci));
+    if (gRec.everPlayed(ci)) {
+      std::snprintf(t2, sizeof(t2), "%s · BEST %d", fh::kCategories[ci].hint, gRec.bestIn[ci]);
+    } else {
+      std::snprintf(t2, sizeof(t2), "%s", fh::kCategories[ci].hint);
+    }
+    xui_draw_fitted_centered(XSLATE_FONT_UI, 24, ry + 4, gW - 48, (rowH - 16) / 2, t1, sel ? 0 : 1);
+    xui_draw_fitted_centered(XSLATE_FONT_TILE, 24, ry + 4 + (rowH - 16) / 2, gW - 48, (rowH - 16) / 2, t2, sel ? 0 : 1);
   }
-  int32_t tw = gfx_text_w(font, label);
-  gfx_draw_caps_centered(font, x + (w - tw) / 2, y, h, label, inv ? 0 : 1);
+
+  const int navY = gH - 68;
+  xui_draw_button(16, navY, (gW - 44) / 2, 50, "< PREV", 0, XSLATE_FONT_UI);
+  xui_draw_button(28 + (gW - 44) / 2, navY, (gW - 44) / 2, 50, "NEXT >", 0, XSLATE_FONT_UI);
+}
+
+void drawReady() {
+  gfx_clear(0);
+  xui_draw_button(14, 14, 96, 40, "< BACK", 0, XSLATE_FONT_TILE);
+  xui_draw_fitted_centered(XSLATE_FONT_LARGE, 20, 110, gW - 40, 64, fh::kCategories[gCat].title, 1);
+  xui_draw_wrapped(XSLATE_FONT_UI, 32, 186, gW - 64, 72, fh::kCategories[gCat].hint, 1, 1);
+
+  gfx_rect(32, 286, gW - 64, 210, 3, 1);
+  xui_draw_wrapped(
+      XSLATE_FONT_UI, 46, 306, gW - 92, 170,
+      "HOLD THE SCREEN FACING OUT ON YOUR FOREHEAD.\n\nBOTTOM / DOWN = GOT IT\nTOP / UP = PASS",
+      1, 1);
+
+  xui_draw_button(48, gH - 110, gW - 96, 64, "START ROUND", 1, XSLATE_FONT_UI);
+}
+
+void drawPlaying() {
+  gfx_clear(0);
+  // 8-segment timer bar along top
+  const int segs = gLastBarSegs < 0 ? fh::kBarSegments : gLastBarSegs;
+  const int barMargin = 16;
+  const int segGap = 6;
+  const int segW = (gW - barMargin * 2 - segGap * (fh::kBarSegments - 1)) / fh::kBarSegments;
+  for (int i = 0; i < fh::kBarSegments; ++i) {
+    const int sx = barMargin + i * (segW + segGap);
+    if (i < segs) {
+      gfx_fill_rect(sx, 18, segW, 18, 1);
+    } else {
+      gfx_rect(sx, 18, segW, 18, 2, 1);
+    }
+  }
+
+  // Top PASS tap zone hint
+  xui_draw_button(16, 48, gW - 32, 54, "PASS (UP)", 0, XSLATE_FONT_UI);
+
+  // Huge center word card
+  gfx_rect(16, 118, gW - 32, gH - 256, 3, 1);
+  xui_draw_wrapped(XSLATE_FONT_HUGE, 28, 134, gW - 56, gH - 288, gRound.cardText(), 1, 1);
+
+  // Bottom GOT IT tap zone
+  char gotLbl[32];
+  std::snprintf(gotLbl, sizeof(gotLbl), "GOT IT! (%d)", gRound.score());
+  xui_draw_button(16, gH - 122, gW - 32, 102, gotLbl, 1, XSLATE_FONT_LARGE);
+}
+
+void drawResults() {
+  gfx_clear(0);
+  char hdr[40];
+  std::snprintf(hdr, sizeof(hdr), "SCORE: %d", gRound.score());
+  xui_draw_fitted_centered(XSLATE_FONT_HUGE, 20, 24, gW - 40, 84, hdr, 1);
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, 20, 112, gW - 40, 24, fh::kCategories[gCat].title, 1);
+  gfx_fill_rect(20, 142, gW - 40, 2, 1);
+
+  const int perPage = 8;
+  const int total = gRound.cards();
+  const int totalPages = total > 0 ? (total + perPage - 1) / perPage : 1;
+  if (gResPage >= totalPages) gResPage = totalPages - 1;
+
+  const int start = gResPage * perPage;
+  const int rowH = (gH - 290) / perPage;
+  for (int i = 0; i < perPage; ++i) {
+    const int ci = start + i;
+    if (ci >= total) break;
+    const int ry = 152 + i * rowH;
+    const fh::Mark m = gRound.markAt(ci);
+    const char* tag = (m == fh::Mark::Got) ? "GOT" : (m == fh::Mark::Missed ? "PASS" : "TIME");
+    gfx_fill_rect(18, ry + 2, 70, rowH - 6, m == fh::Mark::Got ? 1 : 0);
+    gfx_rect(18, ry + 2, 70, rowH - 6, 2, 1);
+    xui_draw_fitted_centered(XSLATE_FONT_TILE, 18, ry + 2, 70, rowH - 6, tag, m == fh::Mark::Got ? 0 : 1);
+    xui_draw_fitted_centered(XSLATE_FONT_UI, 96, ry + 2, gW - 114, rowH - 6, gRound.textAt(ci), 1);
+  }
+
+  if (totalPages > 1) {
+    const int py = gH - 128;
+    xui_draw_button(18, py, 110, 42, "< PREV", 0, XSLATE_FONT_TILE);
+    char pLbl[24];
+    std::snprintf(pLbl, sizeof(pLbl), "%d / %d", gResPage + 1, totalPages);
+    xui_draw_fitted_centered(XSLATE_FONT_TILE, 134, py, gW - 268, 42, pLbl, 1);
+    xui_draw_button(gW - 128, py, 110, 42, "NEXT >", 0, XSLATE_FONT_TILE);
+  }
+
+  const int by = gH - 70;
+  const int bw = (gW - 42) / 2;
+  xui_draw_button(16, by, bw, 54, "PLAY AGAIN", 1, XSLATE_FONT_UI);
+  xui_draw_button(26 + bw, by, bw, 54, "MENU", 0, XSLATE_FONT_UI);
+}
+
+void drawRules() {
+  gfx_clear(0);
+  xui_draw_button(14, 14, 100, 40, "< BACK", 0, XSLATE_FONT_TILE);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 120, 14, gW - 134, 40, "HOW TO PLAY", 1);
+  gfx_fill_rect(14, 62, gW - 28, 2, 1);
+
+  xui_draw_wrapped(
+      XSLATE_FONT_TILE, 18, 80, gW - 36, 110,
+      "ONE PLAYER HOLDS THE DEVICE AGAINST THEIR FOREHEAD WITH THE SCREEN FACING OUT. EVERYONE ELSE SHOUTS CLUES WITHOUT SAYING THE WORD.",
+      1, 0);
+  xui_draw_wrapped(
+      XSLATE_FONT_TILE, 18, 200, gW - 36, 110,
+      "PRESS DOWN (OR TAP THE BOTTOM BUTTON) WHEN YOU GUESS IT. PRESS UP (OR TAP TOP) TO PASS.",
+      1, 0);
+  xui_draw_wrapped(
+      XSLATE_FONT_TILE, 18, 320, gW - 36, 120,
+      "THE 8-SEGMENT BAR AT THE TOP TRACKS REMAINING TIME WITH MINIMAL E-INK FLASHES. WORDS NEVER REPEAT UNTIL A DECK IS FINISHED.",
+      1, 0);
 }
 
 }  // namespace
@@ -117,171 +273,127 @@ static void drawButton(int32_t x, int32_t y, int32_t w, int32_t h, const char* l
 extern "C" {
 
 XSLATE_EXPORT(app_init) void app_init(void) {
-  gRng = (uint32_t)sys_seed() ^ 0x464F5245u;
-  if (gRng == 0) gRng = 0x718293A4u;
-  loadStats();
-  gState = STATE_MENU;
+  gW = gfx_screen_w();
+  gH = gfx_screen_h();
+  loadState();
+  requestDraw(XSLATE_REFRESH_FULL);
 }
 
 XSLATE_EXPORT(app_loop) void app_loop(void) {
+  if (gScreen == Screen::Playing && gRound.live()) {
+    const int32_t remMs = gRoundEndMs - sys_millis();
+    if (remMs <= 0) {
+      finishRound();
+      return;
+    }
+    const int remSec = (remMs + 999) / 1000;
+    const int segs = fh::barSegments(remSec, gRound.lengthSeconds());
+    if (segs != gLastBarSegs) {
+      gLastBarSegs = segs;
+      requestDraw();
+    }
+    if (input_was_pressed(XSLATE_BTN_DOWN) || input_was_pressed(XSLATE_BTN_CONFIRM)) {
+      gRound.got(gDeck, gRng);
+      if (!gRound.live()) finishRound();
+      else requestDraw();
+      return;
+    }
+    if (input_was_pressed(XSLATE_BTN_UP)) {
+      gRound.missed(gDeck, gRng);
+      if (!gRound.live()) finishRound();
+      else requestDraw();
+      return;
+    }
+  }
+
   if (input_was_pressed(XSLATE_BTN_BACK)) {
-    if (gState == STATE_MENU) {
+    if (gScreen == Screen::Title) {
       sys_leave();
       return;
     }
-    gState = STATE_MENU;
-    sys_request_update();
+    if (gScreen == Screen::Playing) {
+      sys_prevent_sleep(0);
+    }
+    gScreen = Screen::Title;
+    requestDraw(XSLATE_REFRESH_FULL);
     return;
   }
 
-  bool dirty = false;
-  if (gState == STATE_PLAY) {
-    int32_t r = remSec();
-    if (r == 0) {
-      finishRound();
-      dirty = true;
-    } else if (gLastSec - r >= 5 || (r <= 10 && r != gLastSec)) {
-      gLastSec = r;
-      dirty = true;
-    }
-    if (input_was_pressed(XSLATE_BTN_UP) || input_was_pressed(XSLATE_BTN_CONFIRM)) {
-      advanceCard(true);
-      dirty = true;
-    }
-    if (input_was_pressed(XSLATE_BTN_DOWN)) {
-      advanceCard(false);
-      dirty = true;
-    }
-  } else if (gState == STATE_DONE && input_was_pressed(XSLATE_BTN_CONFIRM)) {
-    gState = STATE_MENU;
-    dirty = true;
-  }
-
   int32_t tx = 0, ty = 0;
-  if (input_was_touch_down(&tx, &ty)) {
-    int32_t sw = gfx_screen_w();
-    int32_t sh = gfx_screen_h();
-    int32_t margin = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_MARGIN);
-    int32_t bodyTop = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_BODY_TOP);
-    int32_t fullW = sw - 2 * margin;
-    int32_t btnH = 52;
-    int32_t btnY = sh - margin - btnH;
+  if (!input_was_tapped(&tx, &ty)) return;
 
-    if (ty >= btnY && ty <= btnY + btnH) {
-      if (gState == STATE_MENU) {
-        sys_leave();
+  if (gScreen == Screen::Title) {
+    const int bx = 48, bw = gW - 96, bh = 56, gap = 14;
+    int y = 232;
+    if (hit(tx, ty, bx, y, bw, bh)) { gScreen = Screen::Ready; requestDraw(XSLATE_REFRESH_FULL); return; }
+    y += bh + gap;
+    if (hit(tx, ty, bx, y, bw, bh)) { gScreen = Screen::Categories; requestDraw(XSLATE_REFRESH_FULL); return; }
+    y += bh + gap;
+    if (hit(tx, ty, bx, y, bw, bh)) { gRoundLenIdx = (gRoundLenIdx + 1) % fh::kRoundLengthCount; saveState(); requestDraw(); return; }
+    y += bh + gap;
+    if (hit(tx, ty, bx, y, bw, bh)) { gScreen = Screen::Rules; requestDraw(XSLATE_REFRESH_FULL); return; }
+  } else if (gScreen == Screen::Categories) {
+    if (hit(tx, ty, 14, 14, 96, 40)) { gScreen = Screen::Title; requestDraw(XSLATE_REFRESH_FULL); return; }
+    const int perPage = 6;
+    const int totalPages = (fh::kCategoryCount + perPage - 1) / perPage;
+    const int rowH = (gH - 152) / perPage;
+    for (int i = 0; i < perPage; ++i) {
+      const int ci = gCatPage * perPage + i;
+      if (ci >= fh::kCategoryCount) break;
+      if (hit(tx, ty, 16, 72 + i * rowH, gW - 32, rowH - 8)) {
+        gCat = ci;
+        saveState();
+        gScreen = Screen::Ready;
+        requestDraw(XSLATE_REFRESH_FULL);
         return;
-      } else {
-        gState = STATE_MENU;
-        dirty = true;
       }
-    } else if (gState == STATE_MENU) {
-      int32_t top = bodyTop + 72;
-      int32_t colW = (fullW - 12) / 2;
-      int32_t rowH = 110;
-      int row = (ty - top) / (rowH + 12);
-      int col = (tx - margin) / (colW + 12);
-      int idx = row * 2 + col;
-      if (row >= 0 && row < 3 && col >= 0 && col < 2 && idx < kNumDecks) {
-        startDeck(idx);
-        dirty = true;
-      }
-    } else if (gState == STATE_PLAY) {
-      int32_t actY = btnY - 120;
-      if (ty >= actY && ty < btnY - 12) {
-        if (tx < sw / 2) advanceCard(false);
-        else advanceCard(true);
-        dirty = true;
-      }
-    } else {
-      startDeck(gDeckIdx);
-      dirty = true;
     }
+    const int navY = gH - 68;
+    if (hit(tx, ty, 16, navY, (gW - 44) / 2, 50) && gCatPage > 0) { --gCatPage; requestDraw(); }
+    else if (hit(tx, ty, 28 + (gW - 44) / 2, navY, (gW - 44) / 2, 50) && gCatPage + 1 < totalPages) { ++gCatPage; requestDraw(); }
+  } else if (gScreen == Screen::Ready) {
+    if (hit(tx, ty, 14, 14, 96, 40)) { gScreen = Screen::Title; requestDraw(XSLATE_REFRESH_FULL); return; }
+    if (hit(tx, ty, 48, gH - 110, gW - 96, 64)) { startRound(); return; }
+  } else if (gScreen == Screen::Playing) {
+    if (ty < gH / 2) {
+      gRound.missed(gDeck, gRng);
+    } else {
+      gRound.got(gDeck, gRng);
+    }
+    if (!gRound.live()) finishRound();
+    else requestDraw();
+  } else if (gScreen == Screen::Results) {
+    const int perPage = 8;
+    const int totalPages = gRound.cards() > 0 ? (gRound.cards() + perPage - 1) / perPage : 1;
+    if (totalPages > 1) {
+      const int py = gH - 128;
+      if (hit(tx, ty, 18, py, 110, 42) && gResPage > 0) { --gResPage; requestDraw(); return; }
+      if (hit(tx, ty, gW - 128, py, 110, 42) && gResPage + 1 < totalPages) { ++gResPage; requestDraw(); return; }
+    }
+    const int by = gH - 70, bw = (gW - 42) / 2;
+    if (hit(tx, ty, 16, by, bw, 54)) { gScreen = Screen::Ready; requestDraw(XSLATE_REFRESH_FULL); }
+    else if (hit(tx, ty, 26 + bw, by, bw, 54)) { gScreen = Screen::Title; requestDraw(XSLATE_REFRESH_FULL); }
+  } else if (gScreen == Screen::Rules) {
+    if (hit(tx, ty, 14, 14, 100, 40)) { gScreen = Screen::Title; requestDraw(XSLATE_REFRESH_FULL); }
   }
-
-  if (dirty) sys_request_update();
 }
 
 XSLATE_EXPORT(app_render) void app_render(void) {
-  int32_t sw = gfx_screen_w();
-  int32_t sh = gfx_screen_h();
-  int32_t margin = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_MARGIN);
-  int32_t bodyTop = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_BODY_TOP);
-  int32_t fullW = sw - 2 * margin;
-  int32_t btnH = 52;
-  int32_t btnY = sh - margin - btnH;
-
-  gfx_clear(0);
-  gfx_header_band("FOREHEAD");
-
-  if (gState == STATE_MENU) {
-    char sub[64];
-    size_t sp = x_append_str(sub, 0, sizeof(sub), "PICK A DECK (60 SEC)   BEST: ");
-    x_append_int(sub, sp, sizeof(sub), (int32_t)gSave.bestScore, 0);
-    int32_t sw2 = gfx_text_w(XSLATE_FONT_UI, sub);
-    gfx_draw_caps_centered(XSLATE_FONT_UI, (sw - sw2) / 2, bodyTop + 16, 30, sub, 1);
-
-    int32_t top = bodyTop + 72;
-    int32_t colW = (fullW - 12) / 2;
-    int32_t rowH = 110;
-    for (int i = 0; i < kNumDecks; ++i) {
-      int row = i / 2;
-      int col = i % 2;
-      drawButton(margin + col * (colW + 12), top + row * (rowH + 12), colW, rowH, kDeckNames[i], false, XSLATE_FONT_LARGE);
-    }
-    drawButton(margin, btnY, fullW, btnH, "EXIT", false);
-  } else if (gState == STATE_PLAY) {
-    char hdr[64];
-    size_t hp = x_append_str(hdr, 0, sizeof(hdr), kDeckNames[gDeckIdx]);
-    hp = x_append_str(hdr, hp, sizeof(hdr), "   TIME: ");
-    hp = x_append_int(hdr, hp, sizeof(hdr), remSec(), 0);
-    hp = x_append_str(hdr, hp, sizeof(hdr), "S   SCORE: ");
-    x_append_int(hdr, hp, sizeof(hdr), gScore, 0);
-    int32_t hw = gfx_text_w(XSLATE_FONT_UI, hdr);
-    gfx_draw_caps_centered(XSLATE_FONT_UI, (sw - hw) / 2, bodyTop + 12, 30, hdr, 1);
-
-    // Huge Word Card
-    int32_t cardY = bodyTop + 68;
-    int32_t cardH = btnY - cardY - 146;
-    gfx_rect(margin, cardY, fullW, cardH, 4, 1);
-    const char* word = kDecks[gDeckIdx][gOrder[gWordPos]];
-    int32_t ww = gfx_text_w(XSLATE_FONT_HUGE, word);
-    int32_t font = (ww > fullW - 24) ? XSLATE_FONT_LARGE : XSLATE_FONT_HUGE;
-    ww = gfx_text_w(font, word);
-    gfx_draw_caps_centered(font, margin + (fullW - ww) / 2, cardY, cardH, word, 1);
-
-    int32_t halfW = (fullW - 12) / 2;
-    int32_t actY = btnY - 120;
-    drawButton(margin, actY, halfW, 96, "PASS", false, XSLATE_FONT_LARGE);
-    drawButton(margin + halfW + 12, actY, halfW, 96, "CORRECT +1", true, XSLATE_FONT_LARGE);
-
-    drawButton(margin, btnY, fullW, btnH, "DECKS", false);
-  } else {
-    gfx_rect(margin, bodyTop + 48, fullW, 280, 3, 1);
-    const char* t = "TIME UP!";
-    int32_t tw = gfx_text_w(XSLATE_FONT_LARGE, t);
-    gfx_draw_caps_centered(XSLATE_FONT_LARGE, (sw - tw) / 2, bodyTop + 80, 48, t, 1);
-
-    char sc[32];
-    x_append_int(sc, 0, sizeof(sc), gScore, 0);
-    int32_t scw = gfx_text_w(XSLATE_FONT_HUGE, sc);
-    gfx_draw_caps_centered(XSLATE_FONT_HUGE, (sw - scw) / 2, bodyTop + 148, 84, sc, 1);
-
-    char sub[64];
-    size_t sp = x_append_str(sub, 0, sizeof(sub), "PASSED: ");
-    sp = x_append_int(sub, sp, sizeof(sub), gPassed, 0);
-    sp = x_append_str(sub, sp, sizeof(sub), "   BEST: ");
-    x_append_int(sub, sp, sizeof(sub), (int32_t)gSave.bestScore, 0);
-    int32_t subw = gfx_text_w(XSLATE_FONT_UI, sub);
-    gfx_draw_caps_centered(XSLATE_FONT_UI, (sw - subw) / 2, bodyTop + 258, 32, sub, 1);
-
-    drawButton(margin, bodyTop + 360, fullW, 74, "PLAY SAME DECK AGAIN", true);
-    drawButton(margin, btnY, fullW, btnH, "BACK TO DECKS", false);
+  switch (gScreen) {
+    case Screen::Title: drawTitle(); break;
+    case Screen::Categories: drawCategories(); break;
+    case Screen::Ready: drawReady(); break;
+    case Screen::Playing: drawPlaying(); break;
+    case Screen::Results: drawResults(); break;
+    case Screen::Rules: drawRules(); break;
   }
-
-  gfx_commit(XSLATE_REFRESH_FAST);
+  gfx_commit(gRefreshMode);
+  gRefreshMode = XSLATE_REFRESH_FAST;
 }
 
-XSLATE_EXPORT(app_on_exit) void app_on_exit(void) { saveStats(); }
+XSLATE_EXPORT(app_on_exit) void app_on_exit(void) {
+  sys_prevent_sleep(0);
+  saveState();
+}
 
 }  // extern "C"

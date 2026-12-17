@@ -1,16 +1,13 @@
 {
   "id": "underhand",
-  "name": "UNDERHAND",
-  "version": "1.0.0",
+  "name": "Underhand",
+  "version": "2.0.0",
   "category": "game",
-  "subcategory": "strategy",
-  "abi": 1,
-  "min_firmware": "2.0.0",
-  "author": "XSlate",
-  "description": "Resource-balancing cult event card game. Juggle Food, Gold, Relics, Cultists, and Suspicion across dramatic event choices to summon the Elder.",
-  "controls": ["touch", "buttons"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
-  "entry": "app.wasm",
-  "icon": "icon32.bin"
+  "description": "Cultist resource-management card game with the full 118-card original deck, 7 elder gods, foresight, and punishments.",
+  "author": "XSlate Team",
+  "permissions": [
+    "storage"
+  ],
+  "memory_kb": 768,
+  "min_api": 1
 }

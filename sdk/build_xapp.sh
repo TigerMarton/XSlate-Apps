@@ -28,6 +28,12 @@ WASI_CLANG="${WASI_SDK_PATH:-$HOME/.local/wasi-sdk}/bin/clang++"
 if [ -f "$APP_DIR/wasi.txt" ] && [ -x "$WASI_CLANG" ]; then
   # Multi-file C++17 WASI reactor build (compiles native CrossPlay *Core.cpp verbatim!)
   SRCS=("$APP_DIR"/*.cpp)
+  INIT_MEM=262144
+  MEM_KB="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1])).get("memory_kb", 256)))' "$APP_DIR/manifest.json" 2>/dev/null || echo 256)"
+  if [ "$MEM_KB" -gt 512 ]; then
+    # Round up to 64 KiB WebAssembly page boundary
+    INIT_MEM=$(( ((MEM_KB * 1024 + 65535) / 65536) * 65536 ))
+  fi
   "$WASI_CLANG" \
     --target=wasm32-wasi \
     -mexec-model=reactor \
@@ -46,7 +52,7 @@ if [ -f "$APP_DIR/wasi.txt" ] && [ -x "$WASI_CLANG" ]; then
     -Wl,--export=app_loop \
     -Wl,--export=app_render \
     -Wl,--export=app_on_exit \
-    -Wl,--initial-memory=262144 \
+    -Wl,--initial-memory="$INIT_MEM" \
     -Wl,--max-memory=2097152 \
     -Wl,-z,stack-size=32768 \
     "${SRCS[@]}" \

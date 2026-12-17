@@ -1,188 +1,326 @@
+#include <cstdio>
+#include <cstring>
+#include <cstdlib>
 #include "../../sdk/xslate_api.h"
-#include "../../sdk/xslate_fmt.h"
+#include "../../sdk/xslate_ui.h"
+#include "UnderhandCards.h"
+#include "UnderhandEngine.h"
+#include "UnderhandOriginalData.h"
+
+namespace uh = underhand;
 
 namespace {
 
-struct Choice {
-  const char* label;
-  int8_t dFood, dGold, dRelic, dCult, dSusp;
+enum class Screen : uint8_t {
+  Title = 0,
+  Playing,
+  Gods,
+  Rules,
 };
 
-struct EventCard {
-  const char* title;
-  const char* desc;
-  Choice opt[2];
-};
-
-static const EventCard kEvents[] = {
-    {"MIDNIGHT HARVEST", "VILLAGERS OFFER GRAIN FOR PROTECTION",
-     {{"ACCEPT (+2 FOOD, +1 SUSP)", 2, 0, 0, 0, 1}, {"BUY QUIETLY (-1 GOLD, +2 FOOD)", 2, -1, 0, 0, 0}}},
-    {"BLACK MARKET", "A SMUGGLER DISPLAYS AN ANCIENT IDOL",
-     {{"PURCHASE (-2 GOLD, +1 RELIC)", 0, -2, 1, 0, 0}, {"SEIZE IT (+1 RELIC, +2 SUSP)", 0, 0, 1, 0, 2}}},
-    {"POLICE PATROL", "INSPECTORS QUESTION YOUR FOLLOWERS",
-     {{"BRIBE (-2 GOLD, -2 SUSP)", 0, -2, 0, 0, -2}, {"HIDE (-1 CULT, -1 SUSP)", 0, 0, 0, -1, -1}}},
-    {"SECRET SERMON", "SEEKERS GATHER UNDER THE NEW MOON",
-     {{"RECRUIT (-1 FOOD, +2 CULT)", -1, 0, 0, 2, 0}, {"COLLECT TITHES (+2 GOLD)", 0, 2, 0, 0, 0}}},
-    {"SUNKEN ARCHIVE", "FLOODED VAULT HOLDS FORBIDDEN TEXTS",
-     {{"SEND CULTISTS (-1 CULT, +2 RELIC)", 0, 0, 2, -1, 1}, {"SALVAGE COIN (+2 GOLD)", 0, 2, 0, 0, 0}}},
-    {"FAMINE RUMORS", "THE CELLAR RUNS DANGEROUSLY LOW",
-     {{"FORAGE (+2 FOOD, -1 CULT)", 2, 0, 0, -1, 0}, {"RATION (-1 FOOD, -1 SUSP)", -1, 0, 0, 0, -1}}},
-    {"NOBLE PATRON", "A WEALTHY DUKE SEEKS ARCANE FAVORS",
-     {{"GRANT BLESSING (+3 GOLD, +1 SUSP)", 0, 3, 0, 0, 1}, {"DECLINE (-1 SUSP)", 0, 0, 0, 0, -1}}},
-    {"DARK RITUAL", "THE STARS ALIGN FOR AN OFFERING",
-     {{"PERFORM (-2 FOOD, +2 RELIC, +1 SUSP)", -2, 0, 2, 0, 1}, {"DELAY (+1 CULT)", 0, 0, 0, 1, 0}}},
-    {"WHISTLEBLOWER", "A NOVICE THREATENS TO TALK",
-     {{"PAY OFF (-2 GOLD, -1 SUSP)", 0, -2, 0, 0, -1}, {"EXILE (-1 CULT, +1 SUSP)", 0, 0, 0, -1, 1}}},
-    {"SHIPWRECK", "CARGO WASHES ASHORE AT DAWN",
-     {{"LOOT SUPPLIES (+2 FOOD, +1 GOLD)", 2, 1, 0, 0, 1}, {"SEARCH RELICS (+1 RELIC)", 0, 0, 1, 0, 0}}},
-    {"FESTIVAL NIGHT", "THE CITY CELEBRATES IN TORCHLIGHT",
-     {{"BLEND IN (-1 SUSP, +1 CULT)", 0, 0, 0, 1, -1}, {"PICKPOCKET (+2 GOLD, +1 SUSP)", 0, 2, 0, 0, 1}}},
-    {"ELDER WHISPER", "A VOICE CALLS FROM BELOW",
-     {{"OFFER GOLD (-2 GOLD, +2 RELIC)", 0, -2, 2, 0, 0}, {"OFFER FEAST (-2 FOOD, +2 CULT)", -2, 0, 0, 2, 0}}},
-};
-
-static constexpr int kNumEvents = (int)(sizeof(kEvents) / sizeof(kEvents[0]));
-
-struct SaveData {
+struct SaveBlob {
   uint32_t magic;
-  uint32_t wins;
-  uint32_t runs;
+  uint8_t hasRun;
+  uint8_t pad[3];
+  uint64_t rngState;
+  uh::Profile profile;
+  uh::Game game;
 };
+constexpr uint32_t kSaveMagic = 0x554E4432u;  // "UND2"
 
-static uint32_t gRng = 0x554E4445u;
-static inline uint32_t rngNext() {
-  uint32_t x = gRng;
-  x ^= x << 13;
-  x ^= x >> 17;
-  x ^= x << 5;
-  gRng = x ? x : 0xA1B2C3D4u;
-  return gRng;
+const char* kResShort[uh::kResources] = {"REL", "MON", "CUL", "FOD", "PRS", "SUS"};
+
+int gW = 480, gH = 800;
+Screen gScreen = Screen::Title;
+Screen gRulesBack = Screen::Title;
+
+uh::Cards gCards;
+bool gCardsLoaded = false;
+uh::Profile gProfile{};
+uh::Game gGame{};
+bool gHasRun = false;
+uh::Rng gRng(0x554E44455248414EULL);
+int gRefreshMode = XSLATE_REFRESH_FULL;
+
+void requestDraw(int mode = XSLATE_REFRESH_FAST) {
+  if (mode > gRefreshMode) gRefreshMode = mode;
+  sys_request_update();
 }
 
-static int gFood = 3, gGold = 3, gRelic = 0, gCult = 3, gSusp = 0;
-static uint8_t gOrder[kNumEvents];
-static int gCardPos = 0;
-static int gGameOver = 0;  // 0 playing, 1 win (6 relics), 2 busted (susp >= 6), 3 starved/collapsed
-static char gEndMsg[64] = "";
-static SaveData gSave = {0x554E4445u, 0, 0};
-
-static void saveStats() { fs_write("stats.bin", &gSave, (int32_t)sizeof(gSave)); }
-
-static void loadStats() {
-  SaveData tmp;
-  if (fs_read("stats.bin", &tmp, (int32_t)sizeof(tmp)) == (int32_t)sizeof(tmp) && tmp.magic == 0x554E4445u) {
-    gSave = tmp;
-  }
+void saveState() {
+  SaveBlob b{};
+  b.magic = kSaveMagic;
+  b.hasRun = (gHasRun && (gGame.phase == uh::Phase::Choosing || gGame.phase == uh::Phase::Foresight)) ? 1 : 0;
+  b.rngState = gRng.state();
+  b.profile = gProfile;
+  b.game = gGame;
+  fs_write("save.bin", &b, static_cast<int32_t>(sizeof(b)));
 }
 
-static void setEndMsg(const char* s) {
-  size_t i = 0;
-  while (s[i] && i + 1 < sizeof(gEndMsg)) {
-    gEndMsg[i] = s[i];
-    ++i;
-  }
-  gEndMsg[i] = '\0';
-}
-
-static void startNewRun() {
-  gFood = 3;
-  gGold = 3;
-  gRelic = 0;
-  gCult = 3;
-  gSusp = 0;
-  gGameOver = 0;
-  for (int i = 0; i < kNumEvents; ++i) gOrder[i] = (uint8_t)i;
-  for (int i = kNumEvents - 1; i > 0; --i) {
-    int j = (int)(rngNext() % (uint32_t)(i + 1));
-    uint8_t t = gOrder[i];
-    gOrder[i] = gOrder[j];
-    gOrder[j] = t;
-  }
-  gCardPos = 0;
-}
-
-static void pickChoice(int idx) {
-  if (gGameOver) {
-    startNewRun();
-    return;
-  }
-  const Choice& c = kEvents[gOrder[gCardPos]].opt[idx];
-  gFood = x_clamp(gFood + c.dFood, 0, 9);
-  gGold = x_clamp(gGold + c.dGold, 0, 9);
-  gRelic = x_clamp(gRelic + c.dRelic, 0, 9);
-  gCult = x_clamp(gCult + c.dCult, 0, 9);
-  gSusp = x_clamp(gSusp + c.dSusp, 0, 6);
-
-  if (gRelic >= 6) {
-    gGameOver = 1;
-    gSave.wins++;
-    gSave.runs++;
-    saveStats();
-    setEndMsg("THE ELDER AWAKENS! VICTORY");
-    return;
-  }
-  if (gSusp >= 6) {
-    gGameOver = 2;
-    gSave.runs++;
-    saveStats();
-    setEndMsg("RAIDED BY POLICE! SUSPICION MAX");
-    return;
-  }
-  if (gCult <= 0 || gFood <= 0) {
-    gGameOver = 3;
-    gSave.runs++;
-    saveStats();
-    setEndMsg(gCult <= 0 ? "NO CULTISTS REMAIN!" : "ORDER STARVED OUT!");
-    return;
-  }
-
-  gCardPos++;
-  if (gCardPos >= kNumEvents) {
-    // Reshuffle deck if still short of 6 relics
-    for (int i = kNumEvents - 1; i > 0; --i) {
-      int j = (int)(rngNext() % (uint32_t)(i + 1));
-      uint8_t t = gOrder[i];
-      gOrder[i] = gOrder[j];
-      gOrder[j] = t;
+void loadState() {
+  SaveBlob b{};
+  if (fs_read("save.bin", &b, static_cast<int32_t>(sizeof(b))) == static_cast<int32_t>(sizeof(b)) &&
+      b.magic == kSaveMagic) {
+    gProfile = b.profile;
+    if (b.rngState) gRng = uh::Rng(b.rngState);
+    if (b.hasRun && uh::valid(b.game, gCards)) {
+      gGame = b.game;
+      gHasRun = true;
     }
-    gCardPos = 0;
   }
 }
 
-static void drawButton(int32_t x, int32_t y, int32_t w, int32_t h, const char* label, bool inv, int32_t font = XSLATE_FONT_TILE) {
-  if (inv) {
-    gfx_fill_rect(x, y, w, h, 1);
+void startNewRun() {
+  gRng = uh::Rng(gRng.state() ^ static_cast<uint64_t>(sys_millis()) ^
+                 (static_cast<uint64_t>(sys_seed()) << 32));
+  uh::start(gGame, gCards, gProfile, gRng);
+  gHasRun = true;
+  gScreen = Screen::Playing;
+  saveState();
+  requestDraw(XSLATE_REFRESH_FULL);
+}
+
+void formatCounts(const uh::Counts& c, const char* prefix, char* out, size_t cap) {
+  out[0] = '\0';
+  size_t pos = 0;
+  for (int i = 0; i < uh::kResources; ++i) {
+    if (c[i] <= 0) continue;
+    int w = std::snprintf(out + pos, cap - pos, "%s%s%d %s", pos > 0 ? " " : "", prefix,
+                          static_cast<int>(c[i]), kResShort[i]);
+    if (w > 0 && pos + static_cast<size_t>(w) < cap) pos += static_cast<size_t>(w);
+  }
+}
+
+void formatOptionCostGain(int k, char* out, size_t cap) {
+  char cBuf[96], gBuf[96];
+  formatCounts(gGame.cost[k], "-", cBuf, sizeof(cBuf));
+  formatCounts(gGame.gain[k], "+", gBuf, sizeof(gBuf));
+  const uh::Card* card = gCards.card(gGame.card);
+  const bool randCost = card && k < card->optionCount && card->option[k].randomCost > 0;
+
+  if (cBuf[0] && gBuf[0]) {
+    std::snprintf(out, cap, "%s  ->  %s", cBuf, gBuf);
+  } else if (cBuf[0]) {
+    std::snprintf(out, cap, "COST: %s", cBuf);
+  } else if (gBuf[0]) {
+    std::snprintf(out, cap, "GAIN: %s", gBuf);
+  } else if (randCost) {
+    std::snprintf(out, cap, "LOSE %d RANDOM", static_cast<int>(card->option[k].randomCost));
+  } else if (card && k < card->optionCount && card->option[k].foresight) {
+    std::snprintf(out, cap, card->option[k].foresightDiscard ? "FORESIGHT (MAY DISCARD)" : "FORESIGHT");
+  } else if (card && k < card->optionCount && card->option[k].win >= 0) {
+    std::snprintf(out, cap, "SUMMON ELDER GOD!");
+  } else if (card && k < card->optionCount && card->option[k].lose) {
+    std::snprintf(out, cap, "ENDS THE RUN");
   } else {
-    gfx_fill_rect(x, y, w, h, 0);
-    gfx_rect(x, y, w, h, 2, 1);
+    std::snprintf(out, cap, "FREE");
   }
-  int32_t tw = gfx_text_w(font, label);
-  gfx_draw_caps_centered(font, x + (w - tw) / 2, y, h, label, inv ? 0 : 1);
 }
 
-struct Geom {
-  int32_t sw, sh, margin, bodyTop, fullW;
-  int32_t cardY, cardH;
-  int32_t optY[2], optH;
-  int32_t btnY, btnH, btnW;
-};
+bool hit(int x, int y, int rx, int ry, int rw, int rh) {
+  return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
+}
 
-static Geom computeGeom() {
-  Geom g;
-  g.sw = gfx_screen_w();
-  g.sh = gfx_screen_h();
-  g.margin = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_MARGIN);
-  g.bodyTop = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_BODY_TOP);
-  g.fullW = g.sw - 2 * g.margin;
-  g.btnH = 52;
-  g.btnY = g.sh - g.margin - g.btnH;
-  g.btnW = (g.fullW - 10) / 2;
-  g.cardY = g.bodyTop + 110;
-  g.cardH = 180;
-  g.optH = 82;
-  g.optY[0] = g.cardY + g.cardH + 26;
-  g.optY[1] = g.optY[0] + g.optH + 16;
-  return g;
+void drawTitle() {
+  gfx_clear(0);
+  xui_draw_fitted_centered(XSLATE_FONT_HUGE, 20, 44, gW - 40, 88, "UNDERHAND", 1);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 24, 140, gW - 48, 30, "CULTIST CARD STRATEGY", 1);
+  gfx_fill_rect(60, 178, gW - 120, 2, 1);
+
+  char stat[48];
+  std::snprintf(stat, sizeof(stat), "GODS SUMMONED: %d / %d", gProfile.summonedCount(), gCards.godCount());
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, 20, 192, gW - 40, 24, stat, 1);
+
+  const int bx = 48, bw = gW - 96, bh = 54, gap = 14;
+  int y = 230;
+  if (gHasRun && (gGame.phase == uh::Phase::Choosing || gGame.phase == uh::Phase::Foresight)) {
+    xui_draw_button(bx, y, bw, bh, "RESUME RUN", 1, XSLATE_FONT_UI);
+    y += bh + gap;
+  }
+  xui_draw_button(bx, y, bw, bh, "NEW RUN",
+                  !(gHasRun && (gGame.phase == uh::Phase::Choosing || gGame.phase == uh::Phase::Foresight)) ? 1 : 0,
+                  XSLATE_FONT_UI);
+  y += bh + gap;
+
+  xui_draw_button(bx, y, bw, bh, "ELDER GODS (7)", 0, XSLATE_FONT_UI);
+  y += bh + gap;
+
+  xui_draw_button(bx, y, bw, bh, "REPLAY TUTORIAL", 0, XSLATE_FONT_UI);
+  y += bh + gap;
+
+  xui_draw_button(bx, y, bw, bh, "HOW TO PLAY", 0, XSLATE_FONT_UI);
+
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, 20, gH - 36, gW - 40, 24, "BACK TO EXIT", 1);
+}
+
+void drawGods() {
+  gfx_clear(0);
+  xui_draw_button(14, 14, 96, 40, "< BACK", 0, XSLATE_FONT_TILE);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 118, 14, gW - 132, 40, "ELDER GODS", 1);
+  gfx_fill_rect(14, 62, gW - 28, 2, 1);
+
+  const int count = gCards.godCount();
+  const int rowH = (gH - 120) / (count > 0 ? count : 1);
+  for (int i = 0; i < count; ++i) {
+    const int ry = 76 + i * rowH;
+    const bool done = (gProfile.summoned & (1u << i)) != 0;
+    char lbl[64];
+    std::snprintf(lbl, sizeof(lbl), "%s%s", done ? "[SUMMONED] " : "[UNSUMMONED] ",
+                  gCards.text(gCards.god(i).name));
+    xui_draw_button(20, ry, gW - 40, rowH - 10, lbl, done ? 1 : 0, XSLATE_FONT_UI);
+  }
+}
+
+void drawRules() {
+  gfx_clear(0);
+  xui_draw_button(14, 14, 100, 40, "< BACK", 0, XSLATE_FONT_TILE);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 120, 14, gW - 134, 40, "HOW TO PLAY", 1);
+  gfx_fill_rect(14, 62, gW - 28, 2, 1);
+
+  xui_draw_wrapped(
+      XSLATE_FONT_TILE, 18, 76, gW - 36, 92,
+      "LEAD A SECRET CULT! MANAGE 6 RESOURCES: RELICS (WILD), MONEY, CULTISTS, FOOD, PRISONERS, AND SUSPICION.",
+      1, 0);
+  xui_draw_wrapped(
+      XSLATE_FONT_TILE, 18, 178, gW - 36, 100,
+      "EACH TURN, AN EVENT CARD APPEARS WITH 1-3 CHOICES. RELICS CAN STAND IN FOR ANY RESOURCE COST. SOME OPTIONS LET PRISONERS STAND IN FOR CULTISTS.",
+      1, 0);
+  xui_draw_wrapped(
+      XSLATE_FONT_TILE, 18, 288, gW - 36, 110,
+      "WATCH PUNISHMENT RISKS: 16+ TOTAL RESOURCES RISKS GREED, 5+ SUSPICION RISKS A POLICE RAID, AND 0 FOOD RISKS DESPERATE MEASURES.",
+      1, 0);
+  xui_draw_wrapped(
+      XSLATE_FONT_TILE, 18, 408, gW - 36, 110,
+      "COMPLETE QUEST CHAINS TO SUMMON ALL 7 ELDER GODS. EACH SUMMONED GOD UNLOCKS NEW QUEST CARDS FOR YOUR NEXT RUN!",
+      1, 0);
+}
+
+void drawResourceBar() {
+  const int barY = 54;
+  const int cellW = (gW - 24) / uh::kResources;
+  for (int i = 0; i < uh::kResources; ++i) {
+    const int cx = 12 + i * cellW;
+    const bool warn = (i == uh::Suspicion && gGame.held[i] >= 5) || (i == uh::Food && gGame.held[i] == 0);
+    gfx_fill_rect(cx, barY, cellW - 2, 46, warn ? 1 : 0);
+    gfx_rect(cx, barY, cellW - 2, 46, 2, 1);
+    char num[12];
+    std::snprintf(num, sizeof(num), "%d", static_cast<int>(gGame.held[i]));
+    xui_draw_fitted_centered(XSLATE_FONT_TILE, cx + 2, barY + 2, cellW - 6, 18, kResShort[i], warn ? 0 : 1);
+    xui_draw_fitted_centered(XSLATE_FONT_UI, cx + 2, barY + 20, cellW - 6, 24, num, warn ? 0 : 1);
+  }
+
+  // Punishment odds strip
+  const uh::Odds odds = uh::punishmentOdds(gGame);
+  int totalHeld = 0;
+  for (int i = 0; i < uh::kResources; ++i) totalHeld += gGame.held[i];
+  char risk[72];
+  if (odds.greed > 0 || odds.police > 0 || odds.desperate > 0) {
+    std::snprintf(risk, sizeof(risk), "RISK · GREED %d%%  RAID %d%%  STARVE %d%%",
+                  odds.greed, odds.police, odds.desperate);
+  } else {
+    std::snprintf(risk, sizeof(risk), "HAND: %d/15  DRAW: %d  DISCARD: %d",
+                  totalHeld, gGame.draw.size, gGame.discard.size);
+  }
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, 12, 104, gW - 24, 22, risk, 1);
+}
+
+void drawPlaying() {
+  gfx_clear(0);
+  xui_draw_button(12, 10, 88, 38, "< MENU", 0, XSLATE_FONT_TILE);
+  xui_draw_button(gW - 90, 10, 78, 38, "RULES", 0, XSLATE_FONT_TILE);
+  char hdr[40];
+  std::snprintf(hdr, sizeof(hdr), "TURN %d%s", gGame.turn + 1, gGame.tutorial ? " (TUTORIAL)" : "");
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 104, 10, gW - 200, 38, hdr, 1);
+
+  drawResourceBar();
+
+  if (gGame.phase == uh::Phase::Won || gGame.phase == uh::Phase::Lost) {
+    const bool won = (gGame.phase == uh::Phase::Won);
+    gfx_fill_rect(20, 160, gW - 40, 84, won ? 1 : 0);
+    gfx_rect(20, 160, gW - 40, 84, 3, 1);
+    xui_draw_fitted_centered(XSLATE_FONT_HUGE, 28, 166, gW - 56, 72, won ? "SUMMONED!" : "CULT FALLEN", won ? 0 : 1);
+
+    char detail[96];
+    if (won && gGame.god >= 0 && gGame.god < gCards.godCount()) {
+      std::snprintf(detail, sizeof(detail), "YOU SUMMONED %s IN %d TURNS!",
+                    gCards.text(gCards.god(gGame.god).name), gGame.turn);
+    } else if (gGame.loss == uh::LossReason::Stuck) {
+      std::snprintf(detail, sizeof(detail), "NO OPTION COULD BE PAID ON TURN %d.", gGame.turn);
+    } else if (gGame.loss == uh::LossReason::NoCards) {
+      std::snprintf(detail, sizeof(detail), "THE DECK RAN DRY ON TURN %d.", gGame.turn);
+    } else {
+      std::snprintf(detail, sizeof(detail), "YOUR CULT COLLAPSED ON TURN %d.", gGame.turn);
+    }
+    xui_draw_wrapped(XSLATE_FONT_UI, 28, 276, gW - 56, 120, detail, 1, 1);
+
+    const int by = gH - 86, bw = (gW - 42) / 2;
+    xui_draw_button(16, by, bw, 58, "NEW RUN", 1, XSLATE_FONT_UI);
+    xui_draw_button(26 + bw, by, bw, 58, "MENU", 0, XSLATE_FONT_UI);
+    return;
+  }
+
+  if (gGame.phase == uh::Phase::Foresight) {
+    xui_draw_fitted_centered(XSLATE_FONT_LARGE, 20, 138, gW - 40, 54, "FORESIGHT", 1);
+    xui_draw_fitted_centered(XSLATE_FONT_TILE, 20, 194, gW - 40, 26,
+                             gGame.mayDiscard ? "TAP UPCOMING CARDS TO DISCARD, THEN CONTINUE"
+                                              : "THE NEXT CARDS IN THE DECK:",
+                             1);
+    int y = 232;
+    for (int i = 0; i < gGame.seenCount; ++i) {
+      const uh::Card* c = gCards.card(gGame.seen[i]);
+      const bool disc = (gGame.discardMask & (1u << i)) != 0;
+      char lbl[64];
+      std::snprintf(lbl, sizeof(lbl), "%s#%d: %s", disc ? "[DISCARD] " : "", i + 1,
+                    c ? gCards.text(c->title) : "UNKNOWN");
+      xui_draw_button(20, y, gW - 40, 72, lbl, disc ? 1 : 0, XSLATE_FONT_UI);
+      y += 86;
+    }
+    xui_draw_button(24, gH - 78, gW - 48, 58, "CONTINUE", 1, XSLATE_FONT_UI);
+    return;
+  }
+
+  // Event card
+  const uh::Card* card = gCards.card(gGame.card);
+  if (!card) return;
+
+  const int cardY = 132;
+  const int cardH = 216;
+  gfx_rect(14, cardY, gW - 28, cardH, 3, 1);
+  gfx_fill_rect(14, cardY, gW - 28, 44, 1);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 22, cardY + 2, gW - 44, 40, gCards.text(card->title), 0);
+  xui_draw_wrapped(XSLATE_FONT_TILE, 24, cardY + 52, gW - 48, cardH - 60, gCards.text(card->flavor), 1, 0);
+
+  // Options (1 to 3)
+  const int optTop = cardY + cardH + 14;
+  const int availH = gH - optTop - 16;
+  const int n = card->optionCount > 0 ? card->optionCount : 1;
+  const int optH = (availH - (n - 1) * 10) / n;
+
+  for (int k = 0; k < card->optionCount; ++k) {
+    const int oy = optTop + k * (optH + 10);
+    const bool locked = (gGame.lockedMask & (1u << k)) != 0;
+    const bool ok = !locked && uh::affordable(gGame, gCards, k);
+
+    if (!ok) {
+      xui_fill_dither(14, oy, gW - 28, optH, 0);
+    } else {
+      gfx_fill_rect(14, oy, gW - 28, optH, 0);
+    }
+    gfx_rect(14, oy, gW - 28, optH, ok ? 3 : 1, 1);
+
+    const int textH = (optH * 58) / 100;
+    xui_draw_wrapped(XSLATE_FONT_TILE, 24, oy + 6, gW - 48, textH, gCards.text(card->option[k].text), 1, 0);
+
+    char cg[96];
+    if (locked) {
+      std::snprintf(cg, sizeof(cg), "LOCKED (ANOTHER OPTION AVAILABLE)");
+    } else {
+      formatOptionCostGain(k, cg, sizeof(cg));
+    }
+    gfx_fill_rect(22, oy + optH - 32, gW - 44, 24, ok ? 1 : 0);
+    if (!ok) gfx_rect(22, oy + optH - 32, gW - 44, 24, 1, 1);
+    xui_draw_fitted_centered(XSLATE_FONT_TILE, 26, oy + optH - 32, gW - 52, 24, cg, ok ? 0 : 1);
+  }
 }
 
 }  // namespace
@@ -190,122 +328,135 @@ static Geom computeGeom() {
 extern "C" {
 
 XSLATE_EXPORT(app_init) void app_init(void) {
-  gRng = (uint32_t)sys_seed() ^ 0x554E4445u;
-  if (gRng == 0) gRng = 0x12349876u;
-  loadStats();
-  startNewRun();
+  gW = gfx_screen_w();
+  gH = gfx_screen_h();
+  const char* err = nullptr;
+  gCardsLoaded = uh::CardsReader::read(gCards, uh::CardsReader::File::Gods, uh::kGodsJson,
+                                       sizeof(uh::kGodsJson) - 1, &err) &&
+                 uh::CardsReader::read(gCards, uh::CardsReader::File::Cards, uh::kCardsJson,
+                                       sizeof(uh::kCardsJson) - 1, &err);
+  if (gCardsLoaded) loadState();
+  requestDraw(XSLATE_REFRESH_FULL);
 }
 
 XSLATE_EXPORT(app_loop) void app_loop(void) {
   if (input_was_pressed(XSLATE_BTN_BACK)) {
-    sys_leave();
+    if (gScreen == Screen::Title) {
+      sys_leave();
+      return;
+    } else if (gScreen == Screen::Rules) {
+      gScreen = gRulesBack;
+      requestDraw(XSLATE_REFRESH_FULL);
+    } else {
+      saveState();
+      gScreen = Screen::Title;
+      requestDraw(XSLATE_REFRESH_FULL);
+    }
     return;
   }
 
-  bool dirty = false;
-  if (input_was_pressed(XSLATE_BTN_UP)) {
-    pickChoice(0);
-    dirty = true;
-  }
-  if (input_was_pressed(XSLATE_BTN_DOWN)) {
-    pickChoice(1);
-    dirty = true;
-  }
-
   int32_t tx = 0, ty = 0;
-  if (input_was_touch_down(&tx, &ty)) {
-    Geom gm = computeGeom();
-    if (ty >= gm.btnY && ty <= gm.btnY + gm.btnH) {
-      if (tx >= gm.margin && tx < gm.margin + gm.btnW) {
-        startNewRun();
-        dirty = true;
-      } else if (tx >= gm.margin + gm.btnW + 10 && tx < gm.margin + gm.fullW) {
-        sys_leave();
+  if (!input_was_tapped(&tx, &ty) || !gCardsLoaded) return;
+
+  if (gScreen == Screen::Title) {
+    const int bx = 48, bw = gW - 96, bh = 54, gap = 14;
+    int y = 230;
+    const bool canResume = gHasRun && (gGame.phase == uh::Phase::Choosing || gGame.phase == uh::Phase::Foresight);
+    if (canResume) {
+      if (hit(tx, ty, bx, y, bw, bh)) { gScreen = Screen::Playing; requestDraw(XSLATE_REFRESH_FULL); return; }
+      y += bh + gap;
+    }
+    if (hit(tx, ty, bx, y, bw, bh)) { startNewRun(); return; }
+    y += bh + gap;
+    if (hit(tx, ty, bx, y, bw, bh)) { gScreen = Screen::Gods; requestDraw(XSLATE_REFRESH_FULL); return; }
+    y += bh + gap;
+    if (hit(tx, ty, bx, y, bw, bh)) {
+      uh::replayTutorial(gProfile);
+      startNewRun();
+      return;
+    }
+    y += bh + gap;
+    if (hit(tx, ty, bx, y, bw, bh)) { gRulesBack = Screen::Title; gScreen = Screen::Rules; requestDraw(XSLATE_REFRESH_FULL); return; }
+  } else if (gScreen == Screen::Gods) {
+    if (hit(tx, ty, 14, 14, 96, 40)) { gScreen = Screen::Title; requestDraw(XSLATE_REFRESH_FULL); }
+  } else if (gScreen == Screen::Rules) {
+    if (hit(tx, ty, 14, 14, 100, 40)) { gScreen = gRulesBack; requestDraw(XSLATE_REFRESH_FULL); }
+  } else if (gScreen == Screen::Playing) {
+    if (hit(tx, ty, 12, 10, 88, 38)) { saveState(); gScreen = Screen::Title; requestDraw(XSLATE_REFRESH_FULL); return; }
+    if (hit(tx, ty, gW - 90, 10, 78, 38)) { gRulesBack = Screen::Playing; gScreen = Screen::Rules; requestDraw(XSLATE_REFRESH_FULL); return; }
+
+    if (gGame.phase == uh::Phase::Won || gGame.phase == uh::Phase::Lost) {
+      const int by = gH - 86, bw = (gW - 42) / 2;
+      if (hit(tx, ty, 16, by, bw, 58)) { startNewRun(); }
+      else if (hit(tx, ty, 26 + bw, by, bw, 58)) { gScreen = Screen::Title; requestDraw(XSLATE_REFRESH_FULL); }
+      return;
+    }
+
+    if (gGame.phase == uh::Phase::Foresight) {
+      if (gGame.mayDiscard) {
+        int y = 232;
+        for (int i = 0; i < gGame.seenCount; ++i) {
+          if (hit(tx, ty, 20, y, gW - 40, 72)) {
+            uh::toggleDiscard(gGame, i);
+            saveState();
+            requestDraw();
+            return;
+          }
+          y += 86;
+        }
+      }
+      if (hit(tx, ty, 24, gH - 78, gW - 48, 58)) {
+        uh::endForesight(gGame, gCards, gRng);
+        if (gGame.phase == uh::Phase::Won || gGame.phase == uh::Phase::Lost) {
+          uh::finish(gProfile, gGame);
+          gHasRun = false;
+        }
+        saveState();
+        requestDraw();
+      }
+      return;
+    }
+
+    const uh::Card* card = gCards.card(gGame.card);
+    if (!card) return;
+    const int optTop = 132 + 216 + 14;
+    const int availH = gH - optTop - 16;
+    const int n = card->optionCount > 0 ? card->optionCount : 1;
+    const int optH = (availH - (n - 1) * 10) / n;
+
+    for (int k = 0; k < card->optionCount; ++k) {
+      const int oy = optTop + k * (optH + 10);
+      if (hit(tx, ty, 14, oy, gW - 28, optH)) {
+        const bool locked = (gGame.lockedMask & (1u << k)) != 0;
+        if (locked || !uh::affordable(gGame, gCards, k)) return;
+        uh::Counts offer{};
+        if (uh::suggest(gGame, gCards, k, offer) && uh::choose(gGame, gCards, k, offer, gRng)) {
+          if (gGame.phase == uh::Phase::Won || gGame.phase == uh::Phase::Lost) {
+            uh::finish(gProfile, gGame);
+            gHasRun = false;
+          }
+          saveState();
+          requestDraw();
+        }
         return;
       }
-    } else if (gGameOver) {
-      startNewRun();
-      dirty = true;
-    } else if (ty >= gm.optY[0] && ty < gm.optY[0] + gm.optH) {
-      pickChoice(0);
-      dirty = true;
-    } else if (ty >= gm.optY[1] && ty < gm.optY[1] + gm.optH) {
-      pickChoice(1);
-      dirty = true;
     }
   }
-
-  if (dirty) sys_request_update();
 }
 
 XSLATE_EXPORT(app_render) void app_render(void) {
-  Geom gm = computeGeom();
-  gfx_clear(0);
-  gfx_header_band("UNDERHAND");
-
-  // Resource bar (5 boxes)
-  static const char* kResLbl[5] = {"FOOD", "GOLD", "RELIC", "CULT", "SUSP"};
-  int vals[5] = {gFood, gGold, gRelic, gCult, gSusp};
-  int32_t rw = (gm.fullW - 24) / 5;
-  for (int i = 0; i < 5; ++i) {
-    int32_t x = gm.margin + i * (rw + 6);
-    bool danger = (i == 4 && vals[i] >= 4) || ((i == 0 || i == 3) && vals[i] <= 1);
-    if (danger || (i == 2 && vals[i] >= 4)) {
-      gfx_fill_rect(x, gm.bodyTop + 10, rw, 78, 1);
-    } else {
-      gfx_rect(x, gm.bodyTop + 10, rw, 78, 2, 1);
-    }
-    bool inv = danger || (i == 2 && vals[i] >= 4);
-    int32_t lw = gfx_text_w(XSLATE_FONT_TILE, kResLbl[i]);
-    gfx_draw_caps_centered(XSLATE_FONT_TILE, x + (rw - lw) / 2, gm.bodyTop + 14, 24, kResLbl[i], inv ? 0 : 1);
-
-    char vbuf[12];
-    size_t vp = x_append_int(vbuf, 0, sizeof(vbuf), vals[i], 0);
-    if (i == 2 || i == 4) x_append_str(vbuf, vp, sizeof(vbuf), "/6");
-    int32_t vw = gfx_text_w(XSLATE_FONT_UI, vbuf);
-    gfx_draw_caps_centered(XSLATE_FONT_UI, x + (rw - vw) / 2, gm.bodyTop + 44, 34, vbuf, inv ? 0 : 1);
+  switch (gScreen) {
+    case Screen::Title: drawTitle(); break;
+    case Screen::Playing: drawPlaying(); break;
+    case Screen::Gods: drawGods(); break;
+    case Screen::Rules: drawRules(); break;
   }
-
-  if (gGameOver) {
-    gfx_fill_rect(gm.margin, gm.cardY, gm.fullW, 240, 1);
-    const char* hdr = (gGameOver == 1) ? "RITUAL COMPLETE!" : "ORDER FALLEN";
-    int32_t hw = gfx_text_w(XSLATE_FONT_LARGE, hdr);
-    gfx_draw_caps_centered(XSLATE_FONT_LARGE, (gm.sw - hw) / 2, gm.cardY + 34, 48, hdr, 0);
-
-    int32_t mw = gfx_text_w(XSLATE_FONT_UI, gEndMsg);
-    gfx_draw_caps_centered(XSLATE_FONT_UI, (gm.sw - mw) / 2, gm.cardY + 110, 36, gEndMsg, 0);
-
-    char rec[48];
-    size_t rp = x_append_str(rec, 0, sizeof(rec), "WINS: ");
-    rp = x_append_int(rec, rp, sizeof(rec), (int32_t)gSave.wins, 0);
-    rp = x_append_str(rec, rp, sizeof(rec), " / RUNS: ");
-    x_append_int(rec, rp, sizeof(rec), (int32_t)gSave.runs, 0);
-    int32_t recw = gfx_text_w(XSLATE_FONT_TILE, rec);
-    gfx_draw_caps_centered(XSLATE_FONT_TILE, (gm.sw - recw) / 2, gm.cardY + 174, 28, rec, 0);
-  } else {
-    const EventCard& ev = kEvents[gOrder[gCardPos]];
-    gfx_rect(gm.margin, gm.cardY, gm.fullW, gm.cardH, 3, 1);
-    gfx_fill_rect(gm.margin, gm.cardY, gm.fullW, 42, 1);
-    int32_t tw = gfx_text_w(XSLATE_FONT_UI, ev.title);
-    gfx_draw_caps_centered(XSLATE_FONT_UI, gm.margin + (gm.fullW - tw) / 2, gm.cardY, 42, ev.title, 0);
-
-    int32_t dw = gfx_text_w(XSLATE_FONT_TILE, ev.desc);
-    gfx_draw_caps_centered(XSLATE_FONT_TILE, gm.margin + (gm.fullW - dw) / 2, gm.cardY + 64, 44, ev.desc, 1);
-
-    const char* goal = "GOAL: REACH 6 RELICS WITHOUT MAX SUSP";
-    int32_t gw = gfx_text_w(XSLATE_FONT_TILE, goal);
-    gfx_draw_caps_centered(XSLATE_FONT_TILE, gm.margin + (gm.fullW - gw) / 2, gm.cardY + 130, 30, goal, 1);
-
-    drawButton(gm.margin, gm.optY[0], gm.fullW, gm.optH, ev.opt[0].label, false, XSLATE_FONT_TILE);
-    drawButton(gm.margin, gm.optY[1], gm.fullW, gm.optH, ev.opt[1].label, false, XSLATE_FONT_TILE);
-  }
-
-  drawButton(gm.margin, gm.btnY, gm.btnW, gm.btnH, "NEW RUN", false);
-  drawButton(gm.margin + gm.btnW + 10, gm.btnY, gm.btnW, gm.btnH, "EXIT", false);
-
-  gfx_commit(XSLATE_REFRESH_FAST);
+  gfx_commit(gRefreshMode);
+  gRefreshMode = XSLATE_REFRESH_FAST;
 }
 
-XSLATE_EXPORT(app_on_exit) void app_on_exit(void) { saveStats(); }
+XSLATE_EXPORT(app_on_exit) void app_on_exit(void) {
+  saveState();
+}
 
 }  // extern "C"

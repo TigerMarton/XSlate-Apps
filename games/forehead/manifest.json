@@ -1,16 +1,14 @@
 {
   "id": "forehead",
-  "name": "FOREHEAD",
-  "version": "1.0.0",
+  "name": "Forehead",
+  "version": "2.0.0",
   "category": "game",
-  "subcategory": "party",
-  "abi": 1,
-  "min_firmware": "2.0.0",
-  "author": "XSlate",
-  "description": "Party charades & guessing game with 6 themed decks (Animals, Movies, Food, Places, Actions, Objects) and a 60-second timer.",
-  "controls": ["touch", "buttons"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
-  "entry": "app.wasm",
-  "icon": "icon32.bin"
+  "description": "Party charades & guessing game with 2,474 words across 17 categories, no-repeat deck, and 8-segment e-ink timer.",
+  "author": "XSlate Team",
+  "permissions": [
+    "storage",
+    "prevent_sleep"
+  ],
+  "memory_kb": 256,
+  "min_api": 1
 }

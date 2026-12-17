@@ -1,16 +1,14 @@
 {
   "id": "insider",
-  "name": "INSIDER",
-  "version": "1.0.0",
+  "name": "Insider",
+  "version": "2.0.0",
   "category": "game",
-  "subcategory": "party",
-  "abi": 1,
-  "min_firmware": "2.0.0",
-  "author": "XSlate",
-  "description": "Pass-and-play social deduction word game for 4-8 players. Secretly deal Master, Insider, and Commons roles with a countdown timer.",
-  "controls": ["touch", "buttons"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
-  "entry": "app.wasm",
-  "icon": "icon32.bin"
+  "description": "Social deduction party game for 4-8 players with 560+ word no-repeat deck, optional No-Insider twist, and e-ink timer.",
+  "author": "XSlate Team",
+  "permissions": [
+    "storage",
+    "prevent_sleep"
+  ],
+  "memory_kb": 256,
+  "min_api": 1
 }

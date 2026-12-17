@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-17T21:57:04Z",
+  "updated_at": "2026-12-17T22:09:52Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -81,8 +81,8 @@
         "storage",
         "network"
       ],
-      "size_bytes": 21166,
-      "sha256": "8316971160d589858a6eaf80f551476141835a1f1b1e9d0f664d044231ba6926",
+      "size_bytes": 21164,
+      "sha256": "a10ccc0018ea1ee425be7e93b4dae49f4932b8e9ecbb0c706924de24d1bc0079",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/connections-2.0.0.xapp",
       "icon_b64": "////////////////8AAAD+AAAAfj/n/H5/5/5+f+f+fn/n/n5/5/5+f+f+fn/n/n5/5/5+f+f+fn/n/n4AAAB+AAAAfn/n/n5/5/5+f+f+fn/n/n5/5/5+f+f+fn/n/n5/5/5+f+f+fj/n/H4AAAB/AAAA////////////////8="
     },
@@ -110,24 +110,25 @@
     },
     {
       "id": "forehead",
-      "name": "FOREHEAD",
+      "name": "Forehead",
       "category": "game",
-      "subcategory": "party",
-      "version": "1.0.0",
+      "subcategory": "",
+      "version": "2.0.0",
       "abi": 1,
       "min_firmware": "2.0.0",
-      "author": "XSlate",
-      "summary": "Party charades & guessing game with 6 themed decks (Animals, Movies, Food, Places, Actions, Objects) and a 60-second timer.",
+      "author": "XSlate Team",
+      "summary": "Party charades & guessing game with 2,474 words across 17 categories, no-repeat deck, and 8-segment e-ink timer.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [
-        "storage"
+        "storage",
+        "prevent_sleep"
       ],
-      "size_bytes": 3887,
-      "sha256": "6da738f33cd89ca24c2b8c23b7df92ca9fc9f09e39719e1e69a1022d7768c4b1",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/forehead-1.0.0.xapp",
+      "size_bytes": 30491,
+      "sha256": "4cd1fc3a66ea8ba9a1097de526e3eb4b8ac41cdd1649334701d19b3017d0bd66",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/forehead-2.0.0.xapp",
       "icon_b64": "//////wAAD/4AAAf/AAAP/8f+P//H/j//x/4//8f+P//H/j//x/4//+P8f//x+P//+PH///xj///+B////w////8P///+B////GP///jx///x+P//4/x//8f+P//H/j//x/4//8f+P//H/j//x/4//wAAD/4AAAf/AAAP/////8="
     },
     {
@@ -193,31 +194,32 @@
         "storage",
         "nearby"
       ],
-      "size_bytes": 19521,
-      "sha256": "5b455ebc08daf9c55e0b7e2a26e370e03b48120ac356fae13f68c0828e3a09af",
+      "size_bytes": 19522,
+      "sha256": "258c791c0b4441ed8f6fd8b574034c440624d85cd4e0da1a08594e712219943e",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/hex-2.0.0.xapp",
       "icon_b64": "///////+f///+B///+AH///Bg///B+D//B/4P/B//g/g//8H4///x+f//+fn///n5///5+f//+fn///n5///5+f//+fn///n5///5+f//+fn///n5///5+P//8fg//8H8H/+D/wf+D//B+D//8GD///gB///+B////5///////8="
     },
     {
       "id": "insider",
-      "name": "INSIDER",
+      "name": "Insider",
       "category": "game",
-      "subcategory": "party",
-      "version": "1.0.0",
+      "subcategory": "",
+      "version": "2.0.0",
       "abi": 1,
       "min_firmware": "2.0.0",
-      "author": "XSlate",
-      "summary": "Pass-and-play social deduction word game for 4-8 players. Secretly deal Master, Insider, and Commons roles with a countdown timer.",
+      "author": "XSlate Team",
+      "summary": "Social deduction party game for 4-8 players with 560+ word no-repeat deck, optional No-Insider twist, and e-ink timer.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [
-        "storage"
+        "storage",
+        "prevent_sleep"
       ],
-      "size_bytes": 3969,
-      "sha256": "ad3828896e0254c483885c3f15ef20935212d07552dd7c37a22181d1a23731c1",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/insider-1.0.0.xapp",
+      "size_bytes": 16796,
+      "sha256": "d93046ca9bff9330c813edf1bc73e1f80bc8ede7dc09b3cfe7ab123be0147d90",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/insider-2.0.0.xapp",
       "icon_b64": "/////////////////////////////////////+AH4AfAAYADx+AH44/8P/GP/n/xj///8Y9//vGOD/Bxjg/wcY/H4/HP5+fzx///48f//+Pj///H8D/8D/gDwB/+AAB///AP///8P/////////////////////////////////8="
     },
     {
@@ -470,14 +472,14 @@
     },
     {
       "id": "underhand",
-      "name": "UNDERHAND",
+      "name": "Underhand",
       "category": "game",
-      "subcategory": "strategy",
-      "version": "1.0.0",
+      "subcategory": "",
+      "version": "2.0.0",
       "abi": 1,
       "min_firmware": "2.0.0",
-      "author": "XSlate",
-      "summary": "Resource-balancing cult event card game. Juggle Food, Gold, Relics, Cultists, and Suspicion across dramatic event choices to summon the Elder.",
+      "author": "XSlate Team",
+      "summary": "Cultist resource-management card game with the full 118-card original deck, 7 elder gods, foresight, and punishments.",
       "controls": [
         "touch",
         "buttons"
@@ -485,21 +487,21 @@
       "permissions": [
         "storage"
       ],
-      "size_bytes": 4325,
-      "sha256": "eecd19f522505423370a50227eaa8df8a3c3c5b0b3b9cede3bc4f9b1549fdc8a",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/underhand-1.0.0.xapp",
+      "size_bytes": 35896,
+      "sha256": "d829705c9f117f23928a887807544b308d7c1a8accbe6396e487067b9db0143f",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/underhand-2.0.0.xapp",
       "icon_b64": "//////////////////AP///AA///A8D//h/4f/w//D/8f/4/+P//H/j//x/5//+f8f//j/H//4/xw8OP8cPDj/HDw4/xw8OP+f//n/j//x/8fn4//Dw8P/48PH/+fD5//n/+f/4f+H//D/D//4/x///AA///wAP///AP//////8="
     },
     {
       "id": "wavelength",
-      "name": "WAVELENGTH",
+      "name": "Wavelength",
       "category": "game",
-      "subcategory": "party",
-      "version": "1.0.0",
+      "subcategory": "",
+      "version": "2.0.0",
       "abi": 1,
       "min_firmware": "2.0.0",
-      "author": "XSlate",
-      "summary": "Party spectrum guessing game. The Psychic peeks at the hidden target and gives a clue; the team dials in the exact spot.",
+      "author": "XSlate Team",
+      "summary": "Telepathic spectrum party game with 245 spectrum pairs, Co-Op & Teams modes, 20-slot strip, and persistent stats.",
       "controls": [
         "touch",
         "buttons"
@@ -507,9 +509,9 @@
       "permissions": [
         "storage"
       ],
-      "size_bytes": 3689,
-      "sha256": "1b3ab969fed60508382a1d91c657a0b9668d59296ab57f76c882f57d4ce6aa8e",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/wavelength-1.0.0.xapp",
+      "size_bytes": 16714,
+      "sha256": "a64c8b2b547324a25de1fd2fa731f4a2afa0875b28332411e6916a8524afea67",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/wavelength-2.0.0.xapp",
       "icon_b64": "/////////////////P5/P/j+fx/4/n8f+P5/H/j+fx/4/n8f+PgfH/jwDx/48A8f+P//H/j//x/9//8f//5/H//+fz/wPn//4B5//+A+f//4/nwH+P54B/j+fA/4/n8f+P5/H/j+fx/4/n8f+P5/H/z+fz////////////////8="
     },
     {

@@ -1,116 +1,261 @@
+#include <cstdio>
+#include <cstring>
+#include <cstdlib>
 #include "../../sdk/xslate_api.h"
-#include "../../sdk/xslate_fmt.h"
+#include "../../sdk/xslate_ui.h"
+#include "InsiderCore.h"
+
+namespace in = insider;
 
 namespace {
 
-static const char* kWords[] = {
-    "TELESCOPE", "SUBMARINE", "LIGHTHOUSE", "COMPASS",   "VOLCANO",   "GLACIER",   "UMBRELLA",  "PENDULUM",
-    "PYRAMID",   "CATHEDRAL", "WINDMILL",   "TRAMPOLINE","SAXOPHONE", "ACCORDION", "ESPRESSO",  "CROISSANT",
-    "AVALANCHE", "ECLIPSE",   "SATELLITE",  "ASTEROID",  "CHAMELEON", "FLAMINGO",  "PLATYPUS",  "HEDGEHOG",
-    "BACKPACK",  "HAMMOCK",   "LANTERN",    "BINOCULARS","SCARECROW", "FOUNTAIN",  "LABYRINTH", "CAROUSEL",
-    "ORIGAMI",   "TYPEWRITER","KALEIDOSCOPE","HOURGLASS", "ANCHOR",   "PARACHUTE", "WATERFALL", "CACTUS",
-};
-static constexpr int kNumWords = (int)(sizeof(kWords) / sizeof(kWords[0]));
-
-enum {
-  PHASE_SETUP = 0,
-  PHASE_DEAL = 1,
-  PHASE_TIMER = 2,
-  PHASE_VOTE = 3,
-  PHASE_REVEAL = 4,
+enum class Screen : uint8_t {
+  Title = 0,
+  PassDevice,
+  PeekRole,
+  Questioning,
+  Vote,
+  Reveal,
+  Rules,
 };
 
-enum : uint8_t {
-  ROLE_COMMON = 0,
-  ROLE_MASTER = 1,
-  ROLE_INSIDER = 2,
+struct SaveBlob {
+  uint32_t magic;
+  uint8_t players;
+  uint8_t pad[3];
+  in::Record record;
+  uint8_t mask[in::Deck::kMaskBytes];
 };
+constexpr uint32_t kSaveMagic = 0x494E5332u;  // "INS2"
 
-static uint32_t gRng = 0x494E5349u;
-static inline uint32_t rngNext() {
-  uint32_t x = gRng;
-  x ^= x << 13;
-  x ^= x >> 17;
-  x ^= x << 5;
-  gRng = x ? x : 0x91827364u;
-  return gRng;
+int gW = 480, gH = 800;
+Screen gScreen = Screen::Title;
+int gPlayers = 5;
+int gPeekSeat = 0;
+
+in::Deck gDeck;
+in::Record gRec{};
+in::Round gRound;
+in::Rng gRng(0x494E5349u);
+
+int32_t gEndMs = 0;
+int gLastTick = -1;
+int gRemSecDisplay = in::kQuestionSeconds;
+int gAccused = in::kNoInsider;
+in::Outcome gOutcome = in::Outcome::Unplayed;
+int gRefreshMode = XSLATE_REFRESH_FULL;
+
+void requestDraw(int mode = XSLATE_REFRESH_FAST) {
+  if (mode > gRefreshMode) gRefreshMode = mode;
+  sys_request_update();
 }
 
-static int gPlayers = 5;  // 4..8
-static int gPhase = PHASE_SETUP;
-static uint8_t gRoles[8];
-static int gMasterIdx = 0;
-static int gInsiderIdx = 1;
-static int gWordIdx = 0;
-static int gDealPlayer = 0;
-static bool gRoleVisible = false;
-
-static int32_t gTimerStartMs = 0;
-static int32_t gTimerDurationSec = 300;  // 5 minutes
-static int32_t gLastSecShown = -1;
-static bool gWordGuessed = false;
-
-static void dealGame() {
-  for (int i = 0; i < gPlayers; ++i) gRoles[i] = ROLE_COMMON;
-  gMasterIdx = (int)(rngNext() % (uint32_t)gPlayers);
-  gRoles[gMasterIdx] = ROLE_MASTER;
-  do {
-    gInsiderIdx = (int)(rngNext() % (uint32_t)gPlayers);
-  } while (gInsiderIdx == gMasterIdx);
-  gRoles[gInsiderIdx] = ROLE_INSIDER;
-
-  gWordIdx = (int)(rngNext() % (uint32_t)kNumWords);
-  gDealPlayer = 0;
-  gRoleVisible = false;
-  gWordGuessed = false;
-  gPhase = PHASE_DEAL;
+void saveState() {
+  SaveBlob b{};
+  b.magic = kSaveMagic;
+  b.players = static_cast<uint8_t>(gPlayers);
+  b.record = gRec;
+  std::memcpy(b.mask, gDeck.mask(), sizeof(b.mask));
+  fs_write("save.bin", &b, static_cast<int32_t>(sizeof(b)));
 }
 
-static void startTimer() {
-  gTimerStartMs = sys_millis();
-  gLastSecShown = gTimerDurationSec;
-  gPhase = PHASE_TIMER;
-}
-
-static int32_t remainingSec() {
-  int32_t elapsed = (sys_millis() - gTimerStartMs) / 1000;
-  int32_t rem = gTimerDurationSec - elapsed;
-  return rem < 0 ? 0 : rem;
-}
-
-static void drawButton(int32_t x, int32_t y, int32_t w, int32_t h, const char* label, bool inv, int32_t font = XSLATE_FONT_UI) {
-  if (inv) {
-    gfx_fill_rect(x, y, w, h, 1);
-  } else {
-    gfx_fill_rect(x, y, w, h, 0);
-    gfx_rect(x, y, w, h, 2, 1);
+void loadState() {
+  SaveBlob b{};
+  if (fs_read("save.bin", &b, static_cast<int32_t>(sizeof(b))) == static_cast<int32_t>(sizeof(b)) &&
+      b.magic == kSaveMagic) {
+    if (b.players >= in::kMinPlayers && b.players <= in::kMaxPlayers) gPlayers = b.players;
+    gRec = b.record;
+    gDeck.setMask(b.mask);
   }
-  int32_t tw = gfx_text_w(font, label);
-  gfx_draw_caps_centered(font, x + (w - tw) / 2, y, h, label, inv ? 0 : 1);
 }
 
-struct Geom {
-  int32_t sw, sh, margin, bodyTop, fullW;
-  int32_t cardY, cardH;
-  int32_t actY, actH;
-  int32_t btnY, btnH, btnW;
-};
+void startRound() {
+  gRng = in::Rng(static_cast<uint32_t>(sys_millis()) ^ static_cast<uint32_t>(sys_seed()) ^ gRng.state());
+  const int wordIdx = gDeck.draw(gRng);
+  gRound.deal(gPlayers, wordIdx, gRng);
+  gPeekSeat = 0;
+  gScreen = Screen::PassDevice;
+  saveState();
+  requestDraw(XSLATE_REFRESH_FULL);
+}
 
-static Geom computeGeom() {
-  Geom g;
-  g.sw = gfx_screen_w();
-  g.sh = gfx_screen_h();
-  g.margin = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_MARGIN);
-  g.bodyTop = gfx_font_metric(XSLATE_FONT_UI, XSLATE_METRIC_BODY_TOP);
-  g.fullW = g.sw - 2 * g.margin;
-  g.cardY = g.bodyTop + 36;
-  g.cardH = 310;
-  g.actY = g.cardY + g.cardH + 34;
-  g.actH = 74;
-  g.btnH = 52;
-  g.btnY = g.sh - g.margin - g.btnH;
-  g.btnW = (g.fullW - 10) / 2;
-  return g;
+void beginQuestioning() {
+  gEndMs = sys_millis() + in::kQuestionSeconds * 1000;
+  gRemSecDisplay = in::kQuestionSeconds;
+  gLastTick = in::clockTick(in::kQuestionSeconds);
+  sys_prevent_sleep(1);
+  gScreen = Screen::Questioning;
+  requestDraw(XSLATE_REFRESH_FULL);
+}
+
+bool hit(int x, int y, int rx, int ry, int rw, int rh) {
+  return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
+}
+
+void drawTitle() {
+  gfx_clear(0);
+  xui_draw_fitted_centered(XSLATE_FONT_HUGE, 20, 44, gW - 40, 88, "INSIDER", 1);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 24, 140, gW - 48, 30, "SOCIAL DEDUCTION PARTY GAME", 1);
+  gfx_fill_rect(60, 178, gW - 120, 2, 1);
+
+  char stat[64];
+  std::snprintf(stat, sizeof(stat), "WON: %d  LOST: %d  TIME: %d  DECK: %d",
+                gRec.won, gRec.lost, gRec.outOfTime, gDeck.remaining());
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, 14, 192, gW - 28, 24, stat, 1);
+
+  const int bx = 48, bw = gW - 96, bh = 56, gap = 14;
+  int y = 236;
+  xui_draw_button(bx, y, bw, bh, "DEAL NEW ROUND", 1, XSLATE_FONT_UI);
+  y += bh + gap;
+
+  char pLbl[40];
+  std::snprintf(pLbl, sizeof(pLbl), "PLAYERS: %d (4 - 8)", gPlayers);
+  xui_draw_button(bx, y, bw, bh, pLbl, 0, XSLATE_FONT_UI);
+  y += bh + gap;
+
+  xui_draw_button(bx, y, bw, bh, "HOW TO PLAY", 0, XSLATE_FONT_UI);
+
+  xui_draw_fitted_centered(XSLATE_FONT_TILE, 20, gH - 36, gW - 40, 24, "BACK TO EXIT", 1);
+}
+
+void drawPassDevice() {
+  gfx_clear(0);
+  xui_draw_button(14, 14, 96, 40, "< MENU", 0, XSLATE_FONT_TILE);
+  char hdr[32];
+  std::snprintf(hdr, sizeof(hdr), "PLAYER %d OF %d", gPeekSeat + 1, gRound.players());
+  xui_draw_fitted_centered(XSLATE_FONT_LARGE, 20, 160, gW - 40, 64, hdr, 1);
+  xui_draw_wrapped(XSLATE_FONT_UI, 36, 248, gW - 72, 100,
+                   "HAND THE DEVICE TO THIS PLAYER. MAKE SURE NOBODY ELSE CAN SEE THE SCREEN.", 1, 1);
+  xui_draw_button(48, gH - 130, gW - 96, 66, "TAP TO SEE MY ROLE", 1, XSLATE_FONT_UI);
+}
+
+void drawPeekRole() {
+  gfx_clear(0);
+  const in::Role role = gRound.roleOf(gPeekSeat);
+  char pHdr[32];
+  std::snprintf(pHdr, sizeof(pHdr), "PLAYER %d", gPeekSeat + 1);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 20, 48, gW - 40, 36, pHdr, 1);
+
+  const char* roleName = (role == in::Role::Master) ? "MASTER" : (role == in::Role::Insider ? "INSIDER" : "CITIZEN");
+  gfx_fill_rect(32, 108, gW - 64, 92, 1);
+  xui_draw_fitted_centered(XSLATE_FONT_HUGE, 40, 114, gW - 80, 80, roleName, 0);
+
+  if (role == in::Role::Master || role == in::Role::Insider) {
+    gfx_rect(32, 232, gW - 64, 150, 3, 1);
+    xui_draw_fitted_centered(XSLATE_FONT_TILE, 40, 246, gW - 80, 26, "SECRET WORD", 1);
+    xui_draw_fitted_centered(XSLATE_FONT_LARGE, 40, 286, gW - 80, 74, gRound.secretWord(), 1);
+  }
+
+  const char* tip = "";
+  if (role == in::Role::Master) {
+    tip = "ANSWER YES / NO / DON'T KNOW TO THE TABLE'S QUESTIONS UNTIL THEY GUESS THE WORD.";
+  } else if (role == in::Role::Insider) {
+    tip = "STEER THE GROUP TO THE SECRET WORD WITHOUT LOOKING SUSPICIOUS!";
+  } else {
+    tip = "ASK THE MASTER YES/NO QUESTIONS TO FIND THE SECRET WORD, THEN CATCH THE INSIDER.";
+  }
+  xui_draw_wrapped(XSLATE_FONT_UI, 36, 412, gW - 72, 160, tip, 1, 1);
+
+  const bool last = (gPeekSeat + 1 >= gRound.players());
+  xui_draw_button(48, gH - 110, gW - 96, 64, last ? "HIDE & START TIMER" : "HIDE & PASS NEXT", 1, XSLATE_FONT_UI);
+}
+
+void drawQuestioning() {
+  gfx_clear(0);
+  xui_draw_button(14, 14, 96, 40, "< MENU", 0, XSLATE_FONT_TILE);
+  char mHdr[40];
+  std::snprintf(mHdr, sizeof(mHdr), "MASTER: PLAYER %d", gRound.masterSeat() + 1);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 118, 14, gW - 132, 40, mHdr, 1);
+
+  const int mins = gRemSecDisplay / 60;
+  const int secs = gRemSecDisplay % 60;
+  char clk[16];
+  std::snprintf(clk, sizeof(clk), "%d:%02d", mins, secs);
+  gfx_rect(36, 128, gW - 72, 180, 3, 1);
+  xui_draw_fitted_centered(XSLATE_FONT_HUGE, 44, 150, gW - 88, 136, clk, 1);
+
+  xui_draw_wrapped(XSLATE_FONT_UI, 36, 344, gW - 72, 120,
+                   "QUESTION THE MASTER! WHEN SOMEONE SAYS THE SECRET WORD OUT LOUD, TAP BELOW.", 1, 1);
+
+  xui_draw_button(40, gH - 130, gW - 80, 74, "WORD GUESSED!", 1, XSLATE_FONT_LARGE);
+}
+
+void drawVote() {
+  gfx_clear(0);
+  xui_draw_fitted_centered(XSLATE_FONT_LARGE, 20, 26, gW - 40, 56, "WHO IS THE INSIDER?", 1);
+  char wHdr[48];
+  std::snprintf(wHdr, sizeof(wHdr), "WORD: %s", gRound.secretWord());
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 20, 88, gW - 40, 34, wHdr, 1);
+  gfx_fill_rect(20, 128, gW - 40, 2, 1);
+
+  // List every non-Master player + NO INSIDER button
+  int seats[in::kMaxPlayers];
+  int n = 0;
+  for (int s = 0; s < gRound.players(); ++s) {
+    if (s != gRound.masterSeat()) seats[n++] = s;
+  }
+
+  const int cols = 2;
+  const int bw = (gW - 44) / 2;
+  const int bh = 62;
+  const int gap = 12;
+  int y = 148;
+  for (int i = 0; i < n; ++i) {
+    const int r = i / cols, c = i % cols;
+    char lbl[24];
+    std::snprintf(lbl, sizeof(lbl), "PLAYER %d", seats[i] + 1);
+    xui_draw_button(16 + c * (bw + 12), y + r * (bh + gap), bw, bh, lbl, 0, XSLATE_FONT_UI);
+  }
+
+  xui_draw_button(16, gH - 86, gW - 32, 64, "NO INSIDER AT THE TABLE!", 1, XSLATE_FONT_UI);
+}
+
+void drawReveal() {
+  gfx_clear(0);
+  const char* banner = (gOutcome == in::Outcome::Won)
+                           ? "TABLE WINS!"
+                           : (gOutcome == in::Outcome::OutOfTime ? "OUT OF TIME!" : "INSIDER WINS!");
+  gfx_fill_rect(20, 44, gW - 40, 88, gOutcome == in::Outcome::Won ? 1 : 0);
+  gfx_rect(20, 44, gW - 40, 88, 3, 1);
+  xui_draw_fitted_centered(XSLATE_FONT_HUGE, 28, 50, gW - 56, 76, banner, gOutcome == in::Outcome::Won ? 0 : 1);
+
+  char line1[64], line2[64], line3[64];
+  std::snprintf(line1, sizeof(line1), "SECRET WORD: %s", gRound.secretWord());
+  std::snprintf(line2, sizeof(line2), "MASTER: PLAYER %d", gRound.masterSeat() + 1);
+  if (gRound.hasInsider()) {
+    std::snprintf(line3, sizeof(line3), "THE INSIDER WAS: PLAYER %d", gRound.insiderSeat() + 1);
+  } else {
+    std::snprintf(line3, sizeof(line3), "THERE WAS NO INSIDER!");
+  }
+
+  gfx_rect(24, 166, gW - 48, 240, 2, 1);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 32, 188, gW - 64, 48, line1, 1);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 32, 252, gW - 64, 48, line2, 1);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 32, 316, gW - 64, 54, line3, 1);
+
+  const int by = gH - 82, bw = (gW - 42) / 2;
+  xui_draw_button(16, by, bw, 58, "NEXT ROUND", 1, XSLATE_FONT_UI);
+  xui_draw_button(26 + bw, by, bw, 58, "MENU", 0, XSLATE_FONT_UI);
+}
+
+void drawRules() {
+  gfx_clear(0);
+  xui_draw_button(14, 14, 100, 40, "< BACK", 0, XSLATE_FONT_TILE);
+  xui_draw_fitted_centered(XSLATE_FONT_UI, 120, 14, gW - 134, 40, "HOW TO PLAY", 1);
+  gfx_fill_rect(14, 62, gW - 28, 2, 1);
+
+  xui_draw_wrapped(
+      XSLATE_FONT_TILE, 18, 80, gW - 36, 110,
+      "ONE PLAYER IS THE MASTER AND KNOWS THE SECRET WORD. ONE OTHER PLAYER MAY BE THE INSIDER AND ALSO KNOWS IT (1-IN-N CHANCE THERE IS NO INSIDER!).",
+      1, 0);
+  xui_draw_wrapped(
+      XSLATE_FONT_TILE, 18, 200, gW - 36, 100,
+      "PASS THE DEVICE SO EACH PLAYER SEES THEIR ROLE. THEN THE TABLE HAS 5 MINUTES TO ASK THE MASTER YES/NO QUESTIONS.",
+      1, 0);
+  xui_draw_wrapped(
+      XSLATE_FONT_TILE, 18, 310, gW - 36, 120,
+      "IF THE WORD IS GUESSED IN TIME, DISCUSS AND VOTE ON WHO THE INSIDER WAS — OR VOTE 'NO INSIDER'. CATCH THEM TO WIN!",
+      1, 0);
 }
 
 }  // namespace
@@ -118,227 +263,141 @@ static Geom computeGeom() {
 extern "C" {
 
 XSLATE_EXPORT(app_init) void app_init(void) {
-  gRng = (uint32_t)sys_seed() ^ 0x494E5349u;
-  if (gRng == 0) gRng = 0x51627384u;
-  gPhase = PHASE_SETUP;
+  gW = gfx_screen_w();
+  gH = gfx_screen_h();
+  loadState();
+  requestDraw(XSLATE_REFRESH_FULL);
 }
 
 XSLATE_EXPORT(app_loop) void app_loop(void) {
+  if (gScreen == Screen::Questioning) {
+    const int32_t remMs = gEndMs - sys_millis();
+    if (remMs <= 0) {
+      sys_prevent_sleep(0);
+      gOutcome = in::Outcome::OutOfTime;
+      gRec.push(gOutcome);
+      gScreen = Screen::Reveal;
+      saveState();
+      requestDraw(XSLATE_REFRESH_FULL);
+      return;
+    }
+    const int remSec = (remMs + 999) / 1000;
+    const int tick = in::clockTick(remSec);
+    if (tick != gLastTick) {
+      gLastTick = tick;
+      gRemSecDisplay = remSec;
+      requestDraw();
+    }
+  }
+
   if (input_was_pressed(XSLATE_BTN_BACK)) {
-    sys_leave();
+    if (gScreen == Screen::Title) {
+      sys_leave();
+      return;
+    }
+    sys_prevent_sleep(0);
+    gScreen = Screen::Title;
+    requestDraw(XSLATE_REFRESH_FULL);
     return;
   }
 
-  bool dirty = false;
-
-  // Periodic timer tick every 5 seconds on e-ink (or every 1s in final 15s)
-  if (gPhase == PHASE_TIMER) {
-    int32_t rem = remainingSec();
-    if (rem == 0) {
-      gWordGuessed = false;
-      gPhase = PHASE_REVEAL;
-      dirty = true;
-    } else if ((rem <= 15 && rem != gLastSecShown) || (gLastSecShown - rem >= 5)) {
-      gLastSecShown = rem;
-      dirty = true;
-    }
-  }
-
-  if (input_was_pressed(XSLATE_BTN_LEFT) && gPhase == PHASE_SETUP && gPlayers > 4) {
-    gPlayers--;
-    dirty = true;
-  }
-  if (input_was_pressed(XSLATE_BTN_RIGHT) && gPhase == PHASE_SETUP && gPlayers < 8) {
-    gPlayers++;
-    dirty = true;
-  }
-  if (input_was_pressed(XSLATE_BTN_CONFIRM)) {
-    if (gPhase == PHASE_SETUP) dealGame();
-    else if (gPhase == PHASE_DEAL) {
-      if (!gRoleVisible) gRoleVisible = true;
-      else {
-        gRoleVisible = false;
-        gDealPlayer++;
-        if (gDealPlayer >= gPlayers) startTimer();
-      }
-    } else if (gPhase == PHASE_TIMER) {
-      gWordGuessed = true;
-      gPhase = PHASE_VOTE;
-    } else if (gPhase == PHASE_VOTE) {
-      gPhase = PHASE_REVEAL;
-    } else {
-      gPhase = PHASE_SETUP;
-    }
-    dirty = true;
-  }
-
   int32_t tx = 0, ty = 0;
-  if (input_was_touch_down(&tx, &ty)) {
-    Geom gm = computeGeom();
-    if (ty >= gm.btnY && ty <= gm.btnY + gm.btnH) {
-      if (tx >= gm.margin && tx < gm.margin + gm.btnW) {
-        gPhase = PHASE_SETUP;
-        dirty = true;
-      } else if (tx >= gm.margin + gm.btnW + 10 && tx < gm.margin + gm.fullW) {
-        sys_leave();
+  if (!input_was_tapped(&tx, &ty)) return;
+
+  if (gScreen == Screen::Title) {
+    const int bx = 48, bw = gW - 96, bh = 56, gap = 14;
+    int y = 236;
+    if (hit(tx, ty, bx, y, bw, bh)) { startRound(); return; }
+    y += bh + gap;
+    if (hit(tx, ty, bx, y, bw, bh)) {
+      gPlayers = (gPlayers >= in::kMaxPlayers) ? in::kMinPlayers : (gPlayers + 1);
+      saveState();
+      requestDraw();
+      return;
+    }
+    y += bh + gap;
+    if (hit(tx, ty, bx, y, bw, bh)) { gScreen = Screen::Rules; requestDraw(XSLATE_REFRESH_FULL); return; }
+  } else if (gScreen == Screen::PassDevice) {
+    if (hit(tx, ty, 14, 14, 96, 40)) { gScreen = Screen::Title; requestDraw(XSLATE_REFRESH_FULL); return; }
+    if (hit(tx, ty, 48, gH - 130, gW - 96, 66)) { gScreen = Screen::PeekRole; requestDraw(XSLATE_REFRESH_FULL); return; }
+  } else if (gScreen == Screen::PeekRole) {
+    if (hit(tx, ty, 48, gH - 110, gW - 96, 64)) {
+      ++gPeekSeat;
+      if (gPeekSeat >= gRound.players()) {
+        beginQuestioning();
+      } else {
+        gScreen = Screen::PassDevice;
+        requestDraw(XSLATE_REFRESH_FULL);
+      }
+      return;
+    }
+  } else if (gScreen == Screen::Questioning) {
+    if (hit(tx, ty, 14, 14, 96, 40)) {
+      sys_prevent_sleep(0);
+      gScreen = Screen::Title;
+      requestDraw(XSLATE_REFRESH_FULL);
+      return;
+    }
+    if (hit(tx, ty, 40, gH - 130, gW - 80, 74)) {
+      sys_prevent_sleep(0);
+      gScreen = Screen::Vote;
+      requestDraw(XSLATE_REFRESH_FULL);
+      return;
+    }
+  } else if (gScreen == Screen::Vote) {
+    if (hit(tx, ty, 16, gH - 86, gW - 32, 64)) {
+      gAccused = in::kNoInsider;
+      gOutcome = gRound.judge(gAccused);
+      gRec.push(gOutcome);
+      gScreen = Screen::Reveal;
+      saveState();
+      requestDraw(XSLATE_REFRESH_FULL);
+      return;
+    }
+    int seats[in::kMaxPlayers];
+    int n = 0;
+    for (int s = 0; s < gRound.players(); ++s) {
+      if (s != gRound.masterSeat()) seats[n++] = s;
+    }
+    const int bw = (gW - 44) / 2, bh = 62, gap = 12;
+    for (int i = 0; i < n; ++i) {
+      const int r = i / 2, c = i % 2;
+      if (hit(tx, ty, 16 + c * (bw + 12), 148 + r * (bh + gap), bw, bh)) {
+        gAccused = seats[i];
+        gOutcome = gRound.judge(gAccused);
+        gRec.push(gOutcome);
+        gScreen = Screen::Reveal;
+        saveState();
+        requestDraw(XSLATE_REFRESH_FULL);
         return;
       }
-    } else if (gPhase == PHASE_SETUP) {
-      // Player count - / + inside card
-      int32_t midY = gm.cardY + 170;
-      if (ty >= midY && ty <= midY + 70) {
-        if (tx < gm.sw / 2 && gPlayers > 4) {
-          gPlayers--;
-          dirty = true;
-        } else if (tx >= gm.sw / 2 && gPlayers < 8) {
-          gPlayers++;
-          dirty = true;
-        }
-      } else if (ty >= gm.actY && ty <= gm.actY + gm.actH) {
-        dealGame();
-        dirty = true;
-      }
-    } else if (ty >= gm.actY && ty <= gm.actY + gm.actH) {
-      if (gPhase == PHASE_DEAL) {
-        if (!gRoleVisible) gRoleVisible = true;
-        else {
-          gRoleVisible = false;
-          gDealPlayer++;
-          if (gDealPlayer >= gPlayers) startTimer();
-        }
-      } else if (gPhase == PHASE_TIMER) {
-        gWordGuessed = true;
-        gPhase = PHASE_VOTE;
-      } else if (gPhase == PHASE_VOTE) {
-        gPhase = PHASE_REVEAL;
-      } else {
-        gPhase = PHASE_SETUP;
-      }
-      dirty = true;
     }
+  } else if (gScreen == Screen::Reveal) {
+    const int by = gH - 82, bw = (gW - 42) / 2;
+    if (hit(tx, ty, 16, by, bw, 58)) { startRound(); }
+    else if (hit(tx, ty, 26 + bw, by, bw, 58)) { gScreen = Screen::Title; requestDraw(XSLATE_REFRESH_FULL); }
+  } else if (gScreen == Screen::Rules) {
+    if (hit(tx, ty, 14, 14, 100, 40)) { gScreen = Screen::Title; requestDraw(XSLATE_REFRESH_FULL); }
   }
-
-  if (dirty) sys_request_update();
 }
 
 XSLATE_EXPORT(app_render) void app_render(void) {
-  Geom gm = computeGeom();
-  gfx_clear(0);
-  gfx_header_band("INSIDER");
-
-  gfx_rect(gm.margin, gm.cardY, gm.fullW, gm.cardH, 3, 1);
-
-  if (gPhase == PHASE_SETUP) {
-    const char* t = "PLAYERS (4 TO 8)";
-    int32_t tw = gfx_text_w(XSLATE_FONT_UI, t);
-    gfx_draw_caps_centered(XSLATE_FONT_UI, (gm.sw - tw) / 2, gm.cardY + 26, 32, t, 1);
-
-    char num[8];
-    x_append_int(num, 0, sizeof(num), gPlayers, 0);
-    int32_t nw = gfx_text_w(XSLATE_FONT_HUGE, num);
-    gfx_draw_caps_centered(XSLATE_FONT_HUGE, (gm.sw - nw) / 2, gm.cardY + 74, 84, num, 1);
-
-    int32_t bw = (gm.fullW - 48) / 2;
-    drawButton(gm.margin + 16, gm.cardY + 180, bw, 60, "- PLAYER", false);
-    drawButton(gm.margin + 32 + bw, gm.cardY + 180, bw, 60, "+ PLAYER", false);
-
-    drawButton(gm.margin, gm.actY, gm.fullW, gm.actH, "DEAL SECRET ROLES", true);
-  } else if (gPhase == PHASE_DEAL) {
-    char hdr[32];
-    size_t hp = x_append_str(hdr, 0, sizeof(hdr), "PLAYER ");
-    x_append_int(hdr, hp, sizeof(hdr), gDealPlayer + 1, 0);
-    int32_t hw = gfx_text_w(XSLATE_FONT_LARGE, hdr);
-    gfx_draw_caps_centered(XSLATE_FONT_LARGE, (gm.sw - hw) / 2, gm.cardY + 32, 48, hdr, 1);
-
-    if (!gRoleVisible) {
-      const char* sub = "PASS DEVICE, THEN TAP BELOW";
-      int32_t sw = gfx_text_w(XSLATE_FONT_UI, sub);
-      gfx_draw_caps_centered(XSLATE_FONT_UI, (gm.sw - sw) / 2, gm.cardY + 140, 36, sub, 1);
-      drawButton(gm.margin, gm.actY, gm.fullW, gm.actH, "SHOW MY ROLE", true);
-    } else {
-      uint8_t role = gRoles[gDealPlayer];
-      const char* rName = (role == ROLE_MASTER) ? "MASTER" : (role == ROLE_INSIDER ? "INSIDER" : "COMMON");
-      int32_t rw = gfx_text_w(XSLATE_FONT_HUGE, rName);
-      gfx_draw_caps_centered(XSLATE_FONT_HUGE, (gm.sw - rw) / 2, gm.cardY + 100, 84, rName, 1);
-
-      if (role == ROLE_MASTER || role == ROLE_INSIDER) {
-        char wline[48];
-        size_t wp = x_append_str(wline, 0, sizeof(wline), "SECRET: ");
-        x_append_str(wline, wp, sizeof(wline), kWords[gWordIdx]);
-        gfx_fill_rect(gm.margin + 20, gm.cardY + 210, gm.fullW - 40, 56, 1);
-        int32_t ww = gfx_text_w(XSLATE_FONT_UI, wline);
-        gfx_draw_caps_centered(XSLATE_FONT_UI, (gm.sw - ww) / 2, gm.cardY + 210, 56, wline, 0);
-      } else {
-        const char* hint = "ASK YES/NO QUESTIONS TO GUESS";
-        int32_t hiw = gfx_text_w(XSLATE_FONT_TILE, hint);
-        gfx_draw_caps_centered(XSLATE_FONT_TILE, (gm.sw - hiw) / 2, gm.cardY + 220, 36, hint, 1);
-      }
-
-      const char* nextLbl = (gDealPlayer + 1 < gPlayers) ? "HIDE & PASS NEXT" : "HIDE & START TIMER";
-      drawButton(gm.margin, gm.actY, gm.fullW, gm.actH, nextLbl, true);
-    }
-  } else if (gPhase == PHASE_TIMER) {
-    char mLbl[32];
-    size_t mp = x_append_str(mLbl, 0, sizeof(mLbl), "MASTER IS PLAYER ");
-    x_append_int(mLbl, mp, sizeof(mLbl), gMasterIdx + 1, 0);
-    int32_t mw = gfx_text_w(XSLATE_FONT_UI, mLbl);
-    gfx_draw_caps_centered(XSLATE_FONT_UI, (gm.sw - mw) / 2, gm.cardY + 34, 34, mLbl, 1);
-
-    int32_t rem = remainingSec();
-    char clk[16];
-    size_t cp = x_append_int(clk, 0, sizeof(clk), rem / 60, 0);
-    cp = x_append_str(clk, cp, sizeof(clk), ":");
-    x_append_int(clk, cp, sizeof(clk), rem % 60, 2);
-    int32_t cw = gfx_text_w(XSLATE_FONT_HUGE, clk);
-    gfx_draw_caps_centered(XSLATE_FONT_HUGE, (gm.sw - cw) / 2, gm.cardY + 108, 96, clk, 1);
-
-    const char* sub = "ASK YES/NO QUESTIONS!";
-    int32_t sw = gfx_text_w(XSLATE_FONT_TILE, sub);
-    gfx_draw_caps_centered(XSLATE_FONT_TILE, (gm.sw - sw) / 2, gm.cardY + 236, 30, sub, 1);
-
-    drawButton(gm.margin, gm.actY, gm.fullW, gm.actH, "WORD GUESSED!", true);
-  } else if (gPhase == PHASE_VOTE) {
-    const char* t = "WORD GUESSED IN TIME!";
-    int32_t tw = gfx_text_w(XSLATE_FONT_UI, t);
-    gfx_draw_caps_centered(XSLATE_FONT_UI, (gm.sw - tw) / 2, gm.cardY + 46, 36, t, 1);
-
-    const char* t2 = "DISCUSS & VOTE:";
-    int32_t t2w = gfx_text_w(XSLATE_FONT_LARGE, t2);
-    gfx_draw_caps_centered(XSLATE_FONT_LARGE, (gm.sw - t2w) / 2, gm.cardY + 116, 48, t2, 1);
-
-    const char* t3 = "WHO IS THE INSIDER?";
-    int32_t t3w = gfx_text_w(XSLATE_FONT_LARGE, t3);
-    gfx_draw_caps_centered(XSLATE_FONT_LARGE, (gm.sw - t3w) / 2, gm.cardY + 180, 48, t3, 1);
-
-    drawButton(gm.margin, gm.actY, gm.fullW, gm.actH, "REVEAL INSIDER", true);
-  } else {
-    const char* hdr = gWordGuessed ? "THE INSIDER WAS..." : "TIME UP! EVERYONE LOSES";
-    int32_t hw = gfx_text_w(XSLATE_FONT_UI, hdr);
-    gfx_draw_caps_centered(XSLATE_FONT_UI, (gm.sw - hw) / 2, gm.cardY + 36, 34, hdr, 1);
-
-    char ins[32];
-    size_t ip = x_append_str(ins, 0, sizeof(ins), "PLAYER ");
-    x_append_int(ins, ip, sizeof(ins), gInsiderIdx + 1, 0);
-    int32_t iw = gfx_text_w(XSLATE_FONT_HUGE, ins);
-    gfx_draw_caps_centered(XSLATE_FONT_HUGE, (gm.sw - iw) / 2, gm.cardY + 100, 84, ins, 1);
-
-    char wline[48];
-    size_t wp = x_append_str(wline, 0, sizeof(wline), "WORD: ");
-    x_append_str(wline, wp, sizeof(wline), kWords[gWordIdx]);
-    gfx_fill_rect(gm.margin + 20, gm.cardY + 216, gm.fullW - 40, 56, 1);
-    int32_t ww = gfx_text_w(XSLATE_FONT_UI, wline);
-    gfx_draw_caps_centered(XSLATE_FONT_UI, (gm.sw - ww) / 2, gm.cardY + 216, 56, wline, 0);
-
-    drawButton(gm.margin, gm.actY, gm.fullW, gm.actH, "PLAY AGAIN", true);
+  switch (gScreen) {
+    case Screen::Title: drawTitle(); break;
+    case Screen::PassDevice: drawPassDevice(); break;
+    case Screen::PeekRole: drawPeekRole(); break;
+    case Screen::Questioning: drawQuestioning(); break;
+    case Screen::Vote: drawVote(); break;
+    case Screen::Reveal: drawReveal(); break;
+    case Screen::Rules: drawRules(); break;
   }
-
-  // Bottom bar
-  drawButton(gm.margin, gm.btnY, gm.btnW, gm.btnH, "NEW GAME", false, XSLATE_FONT_TILE);
-  drawButton(gm.margin + gm.btnW + 10, gm.btnY, gm.btnW, gm.btnH, "EXIT", false, XSLATE_FONT_TILE);
-
-  gfx_commit(XSLATE_REFRESH_FAST);
+  gfx_commit(gRefreshMode);
+  gRefreshMode = XSLATE_REFRESH_FAST;
 }
 
-XSLATE_EXPORT(app_on_exit) void app_on_exit(void) {}
+XSLATE_EXPORT(app_on_exit) void app_on_exit(void) {
+  sys_prevent_sleep(0);
+  saveState();
+}
 
 }  // extern "C"
