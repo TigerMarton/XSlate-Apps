@@ -1,16 +1,13 @@
 {
   "id": "dungeon",
-  "name": "D&DIAGRAMS",
-  "version": "1.0.0",
+  "name": "Dungeon",
+  "version": "2.0.0",
   "category": "game",
-  "subcategory": "puzzle",
-  "abi": 1,
-  "min_firmware": "2.0.0",
-  "author": "XSlate",
-  "description": "Dungeons & Diagrams logic puzzles. Place walls to match row/column counts, keep corridors connected, and trap monsters in dead ends.",
-  "controls": ["touch", "buttons"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
-  "entry": "app.wasm",
-  "icon": "icon32.bin"
+  "description": "D&Diagrams logic puzzle with all 64 unique campaign dungeons, 6x6 tutorial, hints, and progress tracking.",
+  "author": "XSlate Team",
+  "permissions": [
+    "storage"
+  ],
+  "memory_kb": 256,
+  "min_api": 1
 }

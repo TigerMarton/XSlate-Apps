@@ -1,16 +1,13 @@
 {
   "id": "murdle",
-  "name": "MURDLE",
-  "version": "1.0.0",
+  "name": "Murdle",
+  "version": "2.0.0",
   "category": "game",
-  "subcategory": "puzzle",
-  "abi": 1,
-  "min_firmware": "2.0.0",
-  "author": "XSlate",
-  "description": "Procedural murder-mystery logic grid puzzles. Read the clues, mark your deduction matrix, and accuse the culprit, weapon, and location.",
-  "controls": ["touch", "buttons"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
-  "entry": "app.wasm",
-  "icon": "icon32.bin"
+  "description": "Fair-deduction murder mystery logic grid with 4 tiers (Elementary to Impossible), dossier, clues, and accusation.",
+  "author": "XSlate Team",
+  "permissions": [
+    "storage"
+  ],
+  "memory_kb": 512,
+  "min_api": 1
 }

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-17T21:08:57Z",
+  "updated_at": "2026-12-17T21:57:04Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -88,14 +88,14 @@
     },
     {
       "id": "dungeon",
-      "name": "D&DIAGRAMS",
+      "name": "Dungeon",
       "category": "game",
-      "subcategory": "puzzle",
-      "version": "1.0.0",
+      "subcategory": "",
+      "version": "2.0.0",
       "abi": 1,
       "min_firmware": "2.0.0",
-      "author": "XSlate",
-      "summary": "Dungeons & Diagrams logic puzzles. Place walls to match row/column counts, keep corridors connected, and trap monsters in dead ends.",
+      "author": "XSlate Team",
+      "summary": "D&Diagrams logic puzzle with all 64 unique campaign dungeons, 6x6 tutorial, hints, and progress tracking.",
       "controls": [
         "touch",
         "buttons"
@@ -103,9 +103,9 @@
       "permissions": [
         "storage"
       ],
-      "size_bytes": 3887,
-      "sha256": "9761b7748eab1491365fa4fed79602c4e8b20373752c1ee71b863550440526d8",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/dungeon-1.0.0.xapp",
+      "size_bytes": 16562,
+      "sha256": "3af505da96529cf0d90104879b3525944ed3dadcb0e700b487162efb06fd004b",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/dungeon-2.0.0.xapp",
       "icon_b64": "/////////////////8P///8A/wf8ADwH8CQAJ+DnAOfj58Pn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fn5+fnw+fH5wDnB+QAJA/gPAA/4P8A////w/////////////////8="
     },
     {
@@ -155,14 +155,14 @@
     },
     {
       "id": "hearts",
-      "name": "HEARTS",
+      "name": "Hearts",
       "category": "game",
-      "subcategory": "cards",
-      "version": "1.0.0",
+      "subcategory": "",
+      "version": "2.0.0",
       "abi": 1,
       "min_firmware": "2.0.0",
-      "author": "XSlate",
-      "summary": "Classic 4-player trick-taking card game vs 3 AI opponents. Avoid Hearts and the Queen of Spades, or shoot the moon.",
+      "author": "XSlate Team",
+      "summary": "Classic 4-player trick-taking with CrossPlay Rookie & Sharp AI, 3-card passing, and Shoot the Moon.",
       "controls": [
         "touch",
         "buttons"
@@ -170,9 +170,9 @@
       "permissions": [
         "storage"
       ],
-      "size_bytes": 5271,
-      "sha256": "6d241cbebc83b15997c5c5ff3ea2856c1f0eaeffc0787f5cd582223a6625121e",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/hearts-1.0.0.xapp",
+      "size_bytes": 17467,
+      "sha256": "4ab6c7079caae7df109157efd3e300e94842fd74181d32bbaaaf45b0d37e8578",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/hearts-2.0.0.xapp",
       "icon_b64": "//////////////////////4H4H/4AYAf8AAAD+H4H4fD/D/Dx///48////OP///zj///8Y////HP///zx///48f//+Pj///H8f//j/D//w/4f/4f/D/8P/4f+H//D/D//4fh///jw///8Y////gf///8P/////////////////8="
     },
     {
@@ -268,14 +268,14 @@
     },
     {
       "id": "murdle",
-      "name": "MURDLE",
+      "name": "Murdle",
       "category": "game",
-      "subcategory": "puzzle",
-      "version": "1.0.0",
+      "subcategory": "",
+      "version": "2.0.0",
       "abi": 1,
       "min_firmware": "2.0.0",
-      "author": "XSlate",
-      "summary": "Procedural murder-mystery logic grid puzzles. Read the clues, mark your deduction matrix, and accuse the culprit, weapon, and location.",
+      "author": "XSlate Team",
+      "summary": "Fair-deduction murder mystery logic grid with 4 tiers (Elementary to Impossible), dossier, clues, and accusation.",
       "controls": [
         "touch",
         "buttons"
@@ -283,9 +283,9 @@
       "permissions": [
         "storage"
       ],
-      "size_bytes": 4286,
-      "sha256": "8ee8bab58267914806cde5eac49307ec039e018e13d33734fd151cbb64a5b93d",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/murdle-1.0.0.xapp",
+      "size_bytes": 24688,
+      "sha256": "36c81ee7821c6396d0bc2a9385b87257813d4205ed9667fbccd8ea2d7f91985d",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/murdle-2.0.0.xapp",
       "icon_b64": "//////+f///8B///+AP///jj///x8///8/H//+Px8H/j8eA/5/PGH+fzz4/n48+P5+OPx+Pnj8fjx8/n88fP5/APx+fwD8fn8A/nx/GP48fxj+PP8Y/wD/GP8A/4H/AP/D/xj///8Y////GP///xj///+B////gf//////////8="
     },
     {
