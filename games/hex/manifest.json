@@ -1,0 +1,16 @@
+{
+  "id": "hex",
+  "name": "HEX",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "board",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Classic connection board game on 7x7 or 9x9 hex grids. Connect opposite edges before your opponent in vs AI or 2-player pass-and-play.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}

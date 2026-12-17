@@ -1,0 +1,16 @@
+{
+  "id": "picross",
+  "name": "PICROSS",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "puzzle",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Nonogram logic puzzles in 5x5 and 8x8 sizes with Fill/Mark toggle, live clue completion, hints, and solved streak tracking.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}

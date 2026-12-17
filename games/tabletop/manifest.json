@@ -1,0 +1,16 @@
+{
+  "id": "tabletop",
+  "name": "TABLETOP",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "utility",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Tabletop gaming toolkit: multi-dice roller (d4-d100) with roll history, coin flip, and 2-to-4 player life/score counter.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}

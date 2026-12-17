@@ -1,0 +1,16 @@
+{
+  "id": "connections",
+  "name": "CONNECTIONS",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "word",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Group 16 words into 4 hidden categories with 4 mistakes allowed. Includes 24 curated puzzles, Shuffle, One-Away alerts, and streak tracking.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}

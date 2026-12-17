@@ -1,0 +1,16 @@
+{
+  "id": "battleship",
+  "name": "BATTLESHIP",
+  "version": "1.0.0",
+  "category": "game",
+  "subcategory": "strategy",
+  "abi": 1,
+  "min_firmware": "2.0.0",
+  "author": "XSlate",
+  "description": "Classic 10x10 naval strategy against a hunt-and-target AI. Switch between Radar and Fleet views, track sunken ships, and save stats.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 128,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}

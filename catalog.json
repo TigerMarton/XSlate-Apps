@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-17T06:03:03Z",
+  "updated_at": "2026-12-17T07:22:17Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -17,6 +17,28 @@
     }
   ],
   "packages": [
+    {
+      "id": "battleship",
+      "name": "BATTLESHIP",
+      "category": "game",
+      "subcategory": "strategy",
+      "version": "1.0.0",
+      "abi": 1,
+      "min_firmware": "2.0.0",
+      "author": "XSlate",
+      "summary": "Classic 10x10 naval strategy against a hunt-and-target AI. Switch between Radar and Fleet views, track sunken ships, and save stats.",
+      "controls": [
+        "touch",
+        "buttons"
+      ],
+      "permissions": [
+        "storage"
+      ],
+      "size_bytes": 5115,
+      "sha256": "4e43a34f064b753908d009a904a5e02d9551c70e086c81f10de49c2235ecf468",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/battleship-1.0.0.xapp",
+      "icon_b64": "/////////////n////5////+f///gAH//gAAf/wAAD/8//8/+P//H/j//x/4//8f+P5/H/j4Hx/4wAMf+AAAH/gOcB/wPnwP4P5/B+P+f8fn///n4///x+P//8fj///H8///z/Hz/4/4gP4HyAB4A8AeAPPgfwH/+P/P//////8="
+    },
     {
       "id": "connect-four",
       "name": "CONNECT FOUR",
@@ -35,9 +57,75 @@
         "storage"
       ],
       "size_bytes": 4017,
-      "sha256": "ec71eb234b81a0193a7c2149632961288bd70140e50bfe32b3cc6503568c6823",
+      "sha256": "3c4689cd4ed263238aa809f494f01da928948d1e8319580ffed2052ef9b4039c",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/connect-four-1.0.0.xapp",
       "icon_b64": "/////////+////+D////g////wH///+D////g////+///+////+D////g////wH///+D////g////+////f////B////wf///4D////B////wf////f////////7////4P///+D////Af///4P///+D////7//////////////8="
+    },
+    {
+      "id": "connections",
+      "name": "CONNECTIONS",
+      "category": "game",
+      "subcategory": "word",
+      "version": "1.0.0",
+      "abi": 1,
+      "min_firmware": "2.0.0",
+      "author": "XSlate",
+      "summary": "Group 16 words into 4 hidden categories with 4 mistakes allowed. Includes 24 curated puzzles, Shuffle, One-Away alerts, and streak tracking.",
+      "controls": [
+        "touch",
+        "buttons"
+      ],
+      "permissions": [
+        "storage"
+      ],
+      "size_bytes": 5880,
+      "sha256": "168ae321a6a09658a8fc6a70096b5b885598b671a38b0899547e220541e87396",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/connections-1.0.0.xapp",
+      "icon_b64": "////////////////8AAAD+AAAAfj/n/H5/5/5+f+f+fn/n/n5/5/5+f+f+fn/n/n5/5/5+f+f+fn/n/n4AAAB+AAAAfn/n/n5/5/5+f+f+fn/n/n5/5/5+f+f+fn/n/n5/5/5+f+f+fj/n/H4AAAB/AAAA////////////////8="
+    },
+    {
+      "id": "go",
+      "name": "GO",
+      "category": "game",
+      "subcategory": "board",
+      "version": "1.0.0",
+      "abi": 1,
+      "min_firmware": "2.0.0",
+      "author": "XSlate",
+      "summary": "Classic 9x9 Go (Weiqi/Baduk) with captures, Ko rule, suicide guard, Chinese area scoring, vs AI or 2-player pass-and-play.",
+      "controls": [
+        "touch",
+        "buttons"
+      ],
+      "permissions": [
+        "storage"
+      ],
+      "size_bytes": 5319,
+      "sha256": "ab556aed42e9ae9fbdc2a02b304d395a5261e77d093ed2a0937c2b5f430cc411",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/go-1.0.0.xapp",
+      "icon_b64": "//////////////////////j+fx/wfD4P8HgeD/B8Pg/4/D8f//////////////////////3//7/4fD4f8Hw+D/B8Pg/4fD4f/f//v//////////////////////4/D8f8Hw+D/B4Hg/wfD4P+P5/H/////////////////////8="
+    },
+    {
+      "id": "hex",
+      "name": "HEX",
+      "category": "game",
+      "subcategory": "board",
+      "version": "1.0.0",
+      "abi": 1,
+      "min_firmware": "2.0.0",
+      "author": "XSlate",
+      "summary": "Classic connection board game on 7x7 or 9x9 hex grids. Connect opposite edges before your opponent in vs AI or 2-player pass-and-play.",
+      "controls": [
+        "touch",
+        "buttons"
+      ],
+      "permissions": [
+        "storage"
+      ],
+      "size_bytes": 4567,
+      "sha256": "4f8999cf23e03fde25c92e299e7fcf822ba6ae888fbf43e8463b9b59d339b722",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/hex-1.0.0.xapp",
+      "icon_b64": "///////+f///+B///+AH///Bg///B+D//B/4P/B//g/g//8H4///x+f//+fn///n5///5+f//+fn///n5///5+f//+fn///n5///5+f//+fn///n5///5+P//8fg//8H8H/+D/wf+D//B+D//8GD///gB///+B////5///////8="
     },
     {
       "id": "knucklebones",
@@ -57,9 +145,31 @@
         "storage"
       ],
       "size_bytes": 3649,
-      "sha256": "ec38b2ef562d53fb18caa665d6dacd0d4d3f443b034142e5afb90306355067df",
+      "sha256": "d3e63d832882426375d80c1a959f76ae6b91cded103c3f31b4d22f8e7ae97b07",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/knucklebones-1.0.0.xapp",
       "icon_b64": "////////////////8AAAD+AAAAfj///H5///5+f//+fn///n59/75+eP8efnz/Pn5///5+f//+fn///n5/5/5+f+f+fn///n5///5+f//+fnz/Pn54/x5+ff++fn///n5///5+f//+fj///H4AAAB/AAAA////////////////8="
+    },
+    {
+      "id": "picross",
+      "name": "PICROSS",
+      "category": "game",
+      "subcategory": "puzzle",
+      "version": "1.0.0",
+      "abi": 1,
+      "min_firmware": "2.0.0",
+      "author": "XSlate",
+      "summary": "Nonogram logic puzzles in 5x5 and 8x8 sizes with Fill/Mark toggle, live clue completion, hints, and solved streak tracking.",
+      "controls": [
+        "touch",
+        "buttons"
+      ],
+      "permissions": [
+        "storage"
+      ],
+      "size_bytes": 4555,
+      "sha256": "e63662d095b840b84c2c6902cda803dc44d10810af14686d4027e2536be639d7",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/picross-1.0.0.xapp",
+      "icon_b64": "////////////////8AAAD+AAAAfj///H5///5+f//+fnw//n54H/5+cA/+fnGP/n5xj/5+cA/+fngfDn58PgZ+f/wAfn/48H5/8fh+f+P8fn/H/H5/j/5+fx/+fn4//n58f/5+eP/+fiD//H4AAAB/AAAA////////////////8="
     },
     {
       "id": "pipkin-lift",
@@ -80,7 +190,7 @@
         "prevent_sleep"
       ],
       "size_bytes": 10559,
-      "sha256": "9b7817bada2dd7d70f5dc15b619aa1d8db370cc4b2b4aaddb97fefba0a689107",
+      "sha256": "3f49b33b9c8c17742bb088ef56523b6d0984fe7bec6d699bf3a1779f42de429d",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/pipkin-lift-1.0.1.xapp",
       "icon_b64": "/////////////n////w////4H///8A///+AH///+f////n////5///gAAB/4AAAf+AAAH/j+fx/4/n8f+P5/H/jGYx/4xmMf+MZjH/jGYx/4/n8f+P5/H/j+fx/4/n8f+P5/H/j+fx/4/n8f+AAAH/gAAB/gAAAH4AAAB/////8="
     },
@@ -102,9 +212,31 @@
         "storage"
       ],
       "size_bytes": 3264,
-      "sha256": "a7fdf99818c10f3e4497497ddd5fe2188b7e7482f072ca7137db5d50ab8bc088",
+      "sha256": "68ffb2fe3a2ed8d61c79ed2b6b324c93dcf9b057a4ace01092b4fa9b16031f98",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/sudoku-1.0.0.xapp",
       "icon_b64": "//////////////////Pz///x8f//8/P///Pz///z8///8/P//+Pj///j4//wAAAP8AAAD//j4///5+f//+fn///n5///5+f//8fH//AAAA/wAAAP/8fH///Hx///z8///8/P///Pz///z8///4+P///Pz/////////////////8="
+    },
+    {
+      "id": "tabletop",
+      "name": "TABLETOP",
+      "category": "game",
+      "subcategory": "utility",
+      "version": "1.0.0",
+      "abi": 1,
+      "min_firmware": "2.0.0",
+      "author": "XSlate",
+      "summary": "Tabletop gaming toolkit: multi-dice roller (d4-d100) with roll history, coin flip, and 2-to-4 player life/score counter.",
+      "controls": [
+        "touch",
+        "buttons"
+      ],
+      "permissions": [
+        "storage"
+      ],
+      "size_bytes": 4723,
+      "sha256": "b032782b13099993ef8c2bb9e1b593ab0c030b6f448ea7491f76d63f28b17f7a",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/tabletop-1.0.0.xapp",
+      "icon_b64": "////////7////4H///8A///+GH///Dw///h+H//w5w//8eeH////w////+P///5z8AA+c8AAH+PAAA/Dz/+Ph4//jw+P+44fj/GOP4/zjn+P/4//j/+P/4//j/+Of4//jn+P/4//j/+P/4//z/+P/8AAH//gAB//+AD///////8="
     },
     {
       "id": "wordle",
@@ -123,7 +255,7 @@
         "storage"
       ],
       "size_bytes": 4159,
-      "sha256": "69d223cee7889431e6a04712279f0cc1ecf7e2af019a66f4d28349b8efa35241",
+      "sha256": "ba62a526864ac13cbdb649ca3d9702b27270c2e3526ba3d9a538ed5b8df51c7f",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/wordle-1.0.0.xapp",
       "icon_b64": "///////////////////////+f////D////w////4H///+B////GP///xj///48f//+PH///H4///x+P//4AB//+AAf//D/D//x/4//4//H/+P/x//n/+f//////////z////4///+8P///GH///wD///+B////w///////////8="
     },
@@ -145,7 +277,7 @@
         "storage"
       ],
       "size_bytes": 1800,
-      "sha256": "b106d551cf05f72f9dfff5ac17124faa344e4da6c468789fa31da18fc7384361",
+      "sha256": "81713793078e88e3f443b2d888cf1deaac7eb0245c929b064f5c02f7a4ad4167",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/xapp-demo-1.0.0.xapp",
       "icon_b64": ""
     },
@@ -167,7 +299,7 @@
         "storage"
       ],
       "size_bytes": 3904,
-      "sha256": "3b6e98ed21548d5332ce716a7009c6965fbadb8cb756672171e2f076095a8605",
+      "sha256": "6102c396f62cd448199cd26cedf926eca9751d4f24d1a654ea5c40f3c77f846c",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/yahtzee-1.0.0.xapp",
       "icon_b64": "///////////gAAAH4AAAB+f//+fn///n5///5+f/4CfkAOAn5ADgJ+f/4Cfn///n5///5+f//+fn/+An5ADgJ+QA4Cfn/+An5///5+f//+fn///n5//gJ+QA76fkAO+n5//gJ+f//+fn///n5///5+AAAAfgAAAH//////////8="
     },
@@ -189,7 +321,7 @@
         "storage"
       ],
       "size_bytes": 3163,
-      "sha256": "fdbfa1f4d7851bb069a786a819e1327e84717f99f368d2d48f4b30e7a4322837",
+      "sha256": "e4720b5be276c79f2b8c64ace408397601b726eea11f4094c29454773f1fbb47",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/unit-converter-1.0.0.xapp",
       "icon_b64": "//////8AAP/4AAAf+AAAH/H//4/x//+P8f//j/HAA4/xwAOP8f//j/H//4/x//+P8c5zj/GOcY/x3/uP8f//j/H//4/x3/uP8Y5xj/HOcY/x//GP8f/xj/H/8Y/xznGP8c5zj/H//4/x//+P8f//j/gAAB/4AAAf/wAA//////8="
     }
