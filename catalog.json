@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-17T04:34:49Z",
+  "updated_at": "2026-12-17T05:49:55Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -22,7 +22,7 @@
       "name": "PIPKIN LIFT",
       "category": "game",
       "subcategory": "arcade",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "abi": 1,
       "min_firmware": "2.0.0",
       "author": "XSlate",
@@ -35,9 +35,9 @@
         "storage",
         "prevent_sleep"
       ],
-      "size_bytes": 10572,
-      "sha256": "b0702ebe32e0b75eaf9b974e3de65bf26b894c055858c1ee0246f3912a6fab37",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/pipkin-lift-1.0.0.xapp",
+      "size_bytes": 10559,
+      "sha256": "be13638b08d43f90cc3c6b0d77bf8b28907968af7e2333f63e1dc1284d6de37c",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/pipkin-lift-1.0.1.xapp",
       "icon_b64": "/////////////n////w////4H///8A///+AH///+f////n////5///gAAB/4AAAf+AAAH/j+fx/4/n8f+P5/H/jGYx/4xmMf+MZjH/jGYx/4/n8f+P5/H/j+fx/4/n8f+P5/H/j+fx/4/n8f+AAAH/gAAB/gAAAH4AAAB/////8="
     },
     {
@@ -58,7 +58,7 @@
         "storage"
       ],
       "size_bytes": 1800,
-      "sha256": "19a5c58f6deac7be58f684b6b57c4955aae4927aaa8a5e835037eb834d9baae8",
+      "sha256": "1b144de3f1256dbeaae799963eb0f9ce9a0dcbb15d67ffa896f284d54eb24be1",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/xapp-demo-1.0.0.xapp",
       "icon_b64": ""
     },
@@ -80,7 +80,7 @@
         "storage"
       ],
       "size_bytes": 3163,
-      "sha256": "dafaf9eb578a71a24d4858d20584ae6e6137c877b9b81be5a7e496dbd999ccde",
+      "sha256": "3c4070d64e355a9f4457a9ad68f4fe684f7935d17b3952316f4d62b1b71416d9",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/unit-converter-1.0.0.xapp",
       "icon_b64": "//////8AAP/4AAAf+AAAH/H//4/x//+P8f//j/HAA4/xwAOP8f//j/H//4/x//+P8c5zj/GOcY/x3/uP8f//j/H//4/x3/uP8Y5xj/HOcY/x//GP8f/xj/H/8Y/xznGP8c5zj/H//4/x//+P8f//j/gAAB/4AAAf/wAA//////8="
     }

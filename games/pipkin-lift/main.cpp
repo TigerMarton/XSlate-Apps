@@ -958,12 +958,9 @@ static bool handleTouch(int32_t x, int32_t y) {
       return true;
     }
     if (Rect{mx + gap, btnY, half, 68}.contains(x, y)) {
-      if (g_page == PAGE_PAUSED) startNewGame();
-      else {
-        g_page = PAGE_TITLE;
-        g_deepClean = true;
-        sys_request_update();
-      }
+      g_page = PAGE_TITLE;
+      g_deepClean = true;
+      sys_request_update();
       return true;
     }
     return false;
@@ -1024,9 +1021,8 @@ void app_loop(uint32_t now_ms) {
       sys_prevent_sleep(0);
       sys_request_update();
     } else if (g_page == PAGE_PAUSED) {
-      g_page = PAGE_PLAYING;
-      g_lastTickMs = now_ms;
-      sys_prevent_sleep(g_mode == MODE_REAL_TIME ? 1 : 0);
+      g_page = PAGE_TITLE;
+      g_deepClean = true;
       sys_request_update();
     } else {
       g_page = (g_page == PAGE_CAST || g_page == PAGE_HELP || g_page == PAGE_SCORES) ? g_returnPage : PAGE_TITLE;
@@ -1134,8 +1130,8 @@ void app_render(void) {
       break;
     case PAGE_PAUSED:
       renderPlaying(sw);
-      renderModal(sw, sh, "PAUSED", "TAKE A BREATHER!", "TAP RESUME TO CONTINUE", "OR RESTART YOUR SHIFT.", "RESUME",
-                  "RESTART");
+      renderModal(sw, sh, "PAUSED", "TAKE A BREATHER!", "TAP RESUME TO CONTINUE", "OR TITLE TO EXIT TO MENU.", "RESUME",
+                  "TITLE");
       break;
     case PAGE_WIN: {
       renderPlaying(sw);
