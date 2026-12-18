@@ -75,6 +75,37 @@ void shiftMonth(int delta) {
   clampSelDay();
 }
 
+void pushSleepAgenda() {
+  char out[512] = {};
+  size_t pos = 0;
+  const int32_t todayYmd = db::makeYmd(gTodayY, gTodayM, gTodayD);
+  pos += static_cast<size_t>(std::snprintf(out + pos, sizeof(out) - pos, "DAYBOOK · %s %d, %d\n",
+                                           db::kMonthShort[gTodayM - 1], gTodayD, gTodayY));
+  int lines = 0;
+  db::Event evs[5];
+  const int nEv = db::collectDayEvents(gStore, todayYmd, evs, 5);
+  for (int i = 0; i < nEv && lines < 4 && pos + 80 < sizeof(out); ++i) {
+    if (evs[i].hhmm >= 0) {
+      pos += static_cast<size_t>(std::snprintf(out + pos, sizeof(out) - pos, "%02d:%02d %s\n",
+                                               evs[i].hhmm / 100, evs[i].hhmm % 100, evs[i].title));
+    } else {
+      pos += static_cast<size_t>(std::snprintf(out + pos, sizeof(out) - pos, "* %s\n", evs[i].title));
+    }
+    ++lines;
+  }
+  for (int i = 0; i < gStore.taskCount && lines < 5 && pos + 80 < sizeof(out); ++i) {
+    if (!gStore.tasks[i].done) {
+      pos += static_cast<size_t>(std::snprintf(out + pos, sizeof(out) - pos, "[ ] %s\n", gStore.tasks[i].title));
+      ++lines;
+    }
+  }
+  if (lines == 0) {
+    sys_set_sleep_agenda("");
+  } else {
+    sys_set_sleep_agenda(out);
+  }
+}
+
 void syncAllFeeds() {
   if (!net_is_connected()) {
     setToast("CONNECT WI-FI FIRST TO SYNC FEEDS");
@@ -104,6 +135,7 @@ void syncAllFeeds() {
     }
   }
   db::saveSynced(gStore);
+  pushSleepAgenda();
   char msg[72];
   std::snprintf(msg, sizeof(msg), "SYNCED %d/%d FEEDS (%d EVENTS)", okFeeds, gStore.feedCount, totalEv);
   setToast(msg, 3200);
@@ -777,6 +809,8 @@ XSLATE_EXPORT(app_render) void app_render(void) {
   gRefreshMode = XSLATE_REFRESH_FAST;
 }
 
-XSLATE_EXPORT(app_on_exit) void app_on_exit(void) {}
+XSLATE_EXPORT(app_on_exit) void app_on_exit(void) {
+  pushSleepAgenda();
+}
 
 }  // extern "C"

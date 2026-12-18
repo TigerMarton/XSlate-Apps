@@ -1,7 +1,7 @@
 {
   "id": "daybook",
   "name": "Daybook",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "category": "app",
   "description": "Calendar (Year, Month, Week, Agenda), To-Do lists, and Google/iCloud .ics calendar sync with optional Web UI companion plugin.",
   "author": "TigerMarton & XSlate Team",

@@ -2,7 +2,7 @@
 
 Official WebAssembly (`.xapp`) catalog for **XSlate 2.0+** e-ink firmware (EEGO A4, X4 Pro, BOOX Picco).
 
-Every package in this repository compiles from freestanding C/C++ into a tiny (`2–11 KB`) `.xapp` ZIP bundle that installs directly to the SD card (`/.crosspoint/apps/games/` or `/.crosspoint/apps/apps/`) via XSlate's on-device **`+` Store** button.
+Every package in this repository compiles from freestanding C/C++ (or `wasi-sdk` C++17) into a deterministic `.xapp` ZIP bundle that installs directly to the SD card (`/.crosspoint/apps/games/`, `/.crosspoint/apps/apps/`, or `/.crosspoint/plugins/`) via XSlate's on-device **`+` Store** button.
 
 ## Repository Layout
 
@@ -10,16 +10,19 @@ Every package in this repository compiles from freestanding C/C++ into a tiny (`
 XSlate-Apps/
 ├── catalog.json                  # Auto-generated store index consumed by XSlate
 ├── sdk/
-│   ├── xslate_api.h              # xslate_v1 WebAssembly host ABI
+│   ├── xslate_api.h              # xslate_v1 WebAssembly host ABI (gfx, input, keyboard, fs, net, link)
+│   ├── xslate_ui.h               # Overflow-proof auto-fitting text, buttons & e-ink helpers
+│   ├── xslate_link.h             # CrossPlay LinkPlay GameId registry & live rematch helpers
 │   └── xslate_fmt.h              # Freestanding string/int/memory helpers (-nostdlib)
 ├── scripts/
-│   └── build_catalog.py          # Compiles all games/ & apps/, generates .xapp + catalog.json
+│   └── build_catalog.py          # Compiles games/, apps/ & plugins/, audits imports, generates catalog.json
 ├── templates/
 │   └── starter-app/              # Copy-paste template for new Games or Apps
 ├── docs/
-│   └── SDK.md                    # Complete xslate_v1 ABI & manifest reference
-├── games/<id>/                   # Category "game" packages (mounted in Games shelf)
-└── apps/<id>/                    # Category "app" packages (mounted in Apps shelf)
+│   └── SDK.md                    # Complete xslate_v1 ABI, keyboard & plugin reference
+├── games/<id>/                   # Category "game" packages (25 games, full CrossPlay parity)
+├── apps/<id>/                    # Category "app" packages (Daybook, Daily Quote, Unit Converter)
+└── plugins/<id>/                 # Category "plugin" optional Web UI companions (e.g. daybook-web)
 ```
 
 ## Quick Start: Build Your Own App or Game

@@ -154,3 +154,15 @@ Plugins are optional browser/device add-ons stored under `plugins/<id>/` (`manif
   ```
 - When a user installs an app with a recommended plugin, the App Store presents an explicit opt-in **`[INSTALL PLUGIN]` / `[NO THANKS]`** prompt.
 - Apps **must** function completely without any plugin and may check `sys_has_plugin("daybook-web")` to show optional helper hints.
+
+
+## Generic Sleep-Screen Agenda (`xslate_v1`, Firmware 2.2.0+)
+
+Calendar or productivity apps with `"storage"` permission can write a short plain-text summary (up to 6 lines, ≤ 512 bytes) to the device's default sleep screen via `sys_set_sleep_agenda()`:
+
+```c
+sys_set_sleep_agenda("DAYBOOK · DEC 17, 2026\n09:00 Standup\n[ ] Ship XSlate 2.2.0\n");
+
+// Pass an empty string to clear the sleep-screen agenda card:
+sys_set_sleep_agenda("");
+```
