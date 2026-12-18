@@ -109,7 +109,7 @@ inline void loadAll() {
     S.weekNums = s.weekNumbers;
     S.homeList = s.listHome;
     S.agenda = s.agenda;
-    S.agendaSize = std::clamp(s.agendaSize, 0, 2);
+    S.agendaSize = std::clamp(s.agendaSize, 0, 3);
     S.tomorrow = s.tomorrow;
     S.nick = s.nick;
     S.clock12 = s.clock12;
@@ -120,9 +120,9 @@ inline void loadAll() {
 
 // ---- the sleep-screen agenda --------------------------------------------------------------
 
-// The text the firmware draws as a card on the default sleep screen: up to 6 lines, the first one bold
-// ("Fri 18 Dec - as of 12:58": the time it was written).
-// Size: Small = the heading and the counts, Normal = 3 lines under the heading, Large = 5.
+// The text the firmware draws as a card on the sleep screen (docs/sleep-agenda.md; other apps can use it too): the first line bold ("Fri 18 Dec - as of 12:58": the
+// time it was written). At most 12 lines and 500 bytes (the host's limit); a stock firmware shows the first 6 only.
+// Size: Small = the heading and the counts, Normal = 3 lines under the heading, Large = 5, Max = 10.
 inline std::string agendaText() {
   const cal::Agenda a = cal::buildAgenda(S.events, S.tasks, S.today, S.nowMin, S.clock12);
   std::vector<std::string> lines;
@@ -140,15 +140,22 @@ inline std::string agendaText() {
   } else {
     o.size = cal::AgendaSize::Normal;
     o.tomorrow = false;  // tomorrow is one line of its own below
-    m.avail = (S.agendaSize == 1 ? 3 : 5) - (tom ? 1 : 0);
+    const bool max = S.agendaSize == 3;
+    const int tomRows = !tom ? 0 : (max ? static_cast<int>(std::min<size_t>(a.tomorrow.size(), 3)) + (a.tomorrow.size() > 3 ? 1 : 0) : 1);
+    m.avail = (S.agendaSize == 1 ? 3 : (max ? 10 : 5)) - tomRows;
     for (const cal::AgendaLine& l : cal::layoutAgenda(a, m, std::string(), o)) {
       lines.push_back((l.style == cal::AgendaStyle::Task ? "[ ] " : "") + l.text);
     }
-    if (tom) lines.push_back("Tomorrow: " + a.tomorrow.front().text + (a.tomorrow.size() > 1 ? "  +" + std::to_string(a.tomorrow.size() - 1) : std::string()));
+    if (tom && max) {
+      for (size_t i = 0; i < a.tomorrow.size() && i < 3; ++i) lines.push_back((i == 0 ? "Tomorrow: " : "   ") + a.tomorrow[i].text);
+      if (a.tomorrow.size() > 3) lines.push_back("   +" + std::to_string(a.tomorrow.size() - 3) + " more");
+    } else if (tom) {
+      lines.push_back("Tomorrow: " + a.tomorrow.front().text + (a.tomorrow.size() > 1 ? "  +" + std::to_string(a.tomorrow.size() - 1) : std::string()));
+    }
     if (lines.size() == 1) lines.push_back("Nothing today");
   }
   std::string out;
-  for (size_t i = 0; i < lines.size() && i < 6; ++i) {
+  for (size_t i = 0; i < lines.size() && i < 12; ++i) {
     if (out.size() + lines[i].size() + 1 > 500) break;
     out += lines[i] + "\n";
   }

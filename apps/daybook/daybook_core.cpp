@@ -800,7 +800,7 @@ Settings parseSettings(const std::string& text) {
   s.weekHome = settingNumber(text, "grid", s.weekHome) != 0;
   s.agenda = settingNumber(text, "agenda", s.agenda) == 1;
   const int size = settingNumber(text, "size", s.agendaSize);
-  s.agendaSize = size == 0 ? 0 : (size == 1 ? 1 : 2);  // Large unless told otherwise
+  s.agendaSize = size == 0 ? 0 : (size == 1 ? 1 : (size == 3 ? 3 : 2));  // Large unless told otherwise
   s.tomorrow = settingNumber(text, "tomorrow", 1) != 0;
   s.agendaBottom = settingNumber(text, "bottom", 0) == 1;
   s.clock12 = settingNumber(text, "clock12", 0) == 1;

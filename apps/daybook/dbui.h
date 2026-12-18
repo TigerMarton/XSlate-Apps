@@ -25,7 +25,7 @@ struct Trash {
 struct Nearby;  // dblink.h
 
 // Shown in Settings. Keep equal to "version" in manifest.json (run_all.sh checks).
-constexpr const char* kVersion = "2.3.1";
+constexpr const char* kVersion = "2.3.2";
 
 struct St {
   int W = 480, H = 800;
@@ -54,7 +54,7 @@ struct St {
   // settings
   int firstDay = 1;
   bool weekNums = true, clock12 = false, agenda = false, tomorrow = true;
-  int agendaSize = 2;  // sleep agenda: 0 Small (counts), 1 Normal (3 lines), 2 Large (5 lines)
+  int agendaSize = 2;  // sleep agenda: 0 Small (counts), 1 Normal (3 lines), 2 Large (5 lines), 3 Max (10 lines)
   std::string nick;
 
   int page = 0, pages = 1;

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-18T19:04:02Z",
+  "updated_at": "2026-12-18T19:24:03Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -617,7 +617,7 @@
       "name": "Daybook",
       "category": "app",
       "subcategory": "",
-      "version": "2.3.1",
+      "version": "2.3.2",
       "abi": 1,
       "min_firmware": "2.0.0",
       "author": "TigerMarton",
@@ -630,9 +630,9 @@
         "storage",
         "nearby"
       ],
-      "size_bytes": 90687,
-      "sha256": "e0d6b547a001c73f61a2375fb80c130063dfe8dbd2609b27ee933dfe056dd86f",
-      "download_url": "https://raw.githubusercontent.com/TigerMarton/XSlate-Apps/main/dist/daybook-2.3.1.xapp",
+      "size_bytes": 91066,
+      "sha256": "74e8e4c54346a1b8608e75dbb9fe4f0baf1a59dc3ed58fbf39d5b79aa9035666",
+      "download_url": "https://raw.githubusercontent.com/TigerMarton/XSlate-Apps/main/dist/daybook-2.3.2.xapp",
       "icon_b64": "AAAAAAAAAAAAcA4AAHAOAABwDgAf///4H///+B////gf///4H///+B////gf///4GAAAGBgAABgYAAAYGc5zmBnOc5gYAAAYGAAAGBnOc5gZznOYGAAAGBgAABgZznOYGc5zmBgAABgYAAAYGAAAGB////gf///4AAAAAAAAAAA=",
       "recommended_plugins": [
         {

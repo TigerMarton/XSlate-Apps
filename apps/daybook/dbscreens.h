@@ -665,7 +665,7 @@ inline void drawSettings() {
   row("Week numbers", "", Act::ToggleWeeks, true, S.weekNums);
   row("12-hour clock", "", Act::ToggleClock, true, S.clock12);
   row("Sleep agenda", "", Act::ToggleAgenda, true, S.agenda);
-  if (S.agenda) row("  Agenda size", S.agendaSize == 0 ? "Small" : (S.agendaSize == 1 ? "Normal" : "Large"), Act::AgendaSize, false, false);
+  if (S.agenda) row("  Agenda size", S.agendaSize == 0 ? "Small" : (S.agendaSize == 1 ? "Normal" : (S.agendaSize == 3 ? "Max" : "Large")), Act::AgendaSize, false, false);
   if (S.agenda) row("  ...with tomorrow", "", Act::ToggleTomorrow, true, S.tomorrow);
   row("Your name tag", S.nick.empty() ? std::string("not set") : "@" + S.nick, Act::EditNick, false, false);
   row("Receive from nearby", "", Act::Receive, false, false);

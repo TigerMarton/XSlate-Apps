@@ -690,7 +690,7 @@ inline void route(const Act act, const int32_t value) {
       pushSleepAgenda();
       break;
     case Act::AgendaSize:
-      S.agendaSize = (S.agendaSize + 1) % 3;
+      S.agendaSize = (S.agendaSize + 1) % 4;
       saveSettings();
       pushSleepAgenda();
       break;
