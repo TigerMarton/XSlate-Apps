@@ -21,7 +21,7 @@ XSlate-Apps/
 ├── docs/
 │   └── SDK.md                    # Complete xslate_v1 ABI, keyboard & plugin reference
 ├── games/<id>/                   # Category "game" packages (25 games, full CrossPlay parity)
-├── apps/<id>/                    # Category "app" packages (Daybook, Daily Quote, Unit Converter)
+├── apps/<id>/                    # Category "app" packages (Daybook by TigerMarton & XSlate Team, Daily Quote, Unit Converter)
 └── plugins/<id>/                 # Category "plugin" optional Web UI companions (e.g. daybook-web)
 ```
 
