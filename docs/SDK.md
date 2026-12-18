@@ -166,3 +166,18 @@ sys_set_sleep_agenda("DAYBOOK · DEC 17, 2026\n09:00 Standup\n[ ] Ship XSlate 2.
 // Pass an empty string to clear the sleep-screen agenda card:
 sys_set_sleep_agenda("");
 ```
+
+## Accelerometer / Tilt Input (`xslate_v1`, Firmware 2.2.1+)
+
+Apps can opt into on-demand accelerometer readings for tilt controls (works on both 6-axis IMUs and accelerometer-only devices). The sensor starts in low-power standby and is automatically put back to sleep when the app exits:
+
+```c
+// Probe & wake the accelerometer (returns 1 if hardware IMU is available, 0 otherwise)
+if (sys_imu_enable(1)) {
+  int32_t xyz[3]; // milli-g (1000 ≈ 1g)
+  if (sys_imu_accel(xyz)) {
+    // xyz[0] = ax, xyz[1] = ay, xyz[2] = az
+  }
+  sys_imu_enable(0); // Put sensor back into low-power standby when not actively polling
+}
+```

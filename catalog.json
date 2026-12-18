@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-18T00:09:31Z",
+  "updated_at": "2026-12-18T02:45:12Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -119,11 +119,11 @@
       "name": "Forehead",
       "category": "game",
       "subcategory": "",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "abi": 1,
       "min_firmware": "2.0.0",
       "author": "XSlate Team",
-      "summary": "Party charades & guessing game with 2,474 words across 17 categories, no-repeat deck, and 8-segment e-ink timer.",
+      "summary": "Party charades & guessing game with 2,474 words across 17 categories, no-repeat deck, tilt controls, and 8-segment e-ink timer.",
       "controls": [
         "touch",
         "buttons"
@@ -132,9 +132,9 @@
         "storage",
         "prevent_sleep"
       ],
-      "size_bytes": 30491,
-      "sha256": "4cd1fc3a66ea8ba9a1097de526e3eb4b8ac41cdd1649334701d19b3017d0bd66",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/forehead-2.0.0.xapp",
+      "size_bytes": 30951,
+      "sha256": "90b69ffe18281f4444c744df9abf74a2565677fa6107f5e3a45d8ba1d2655443",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/forehead-2.1.0.xapp",
       "icon_b64": "//////wAAD/4AAAf/AAAP/8f+P//H/j//x/4//8f+P//H/j//x/4//+P8f//x+P//+PH///xj///+B////w////8P///+B////GP///jx///x+P//4/x//8f+P//H/j//x/4//8f+P//H/j//x/4//wAAD/4AAAf/AAAP/////8="
     },
     {
@@ -678,8 +678,8 @@
         "buttons"
       ],
       "permissions": [],
-      "size_bytes": 3438,
-      "sha256": "868c7efbab6f6da57629ce777289972060090fdb5ef1d746b677affe03bac295",
+      "size_bytes": 3497,
+      "sha256": "d99fff373c2347f7d778d74c4c133cba2e956d787af9344f6ccffdbb01fd0dd1",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/daybook-web-1.0.0.xapp",
       "icon_b64": ""
     }

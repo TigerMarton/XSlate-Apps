@@ -1,9 +1,9 @@
 {
   "id": "forehead",
   "name": "Forehead",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "category": "game",
-  "description": "Party charades & guessing game with 2,474 words across 17 categories, no-repeat deck, and 8-segment e-ink timer.",
+  "description": "Party charades & guessing game with 2,474 words across 17 categories, no-repeat deck, tilt controls, and 8-segment e-ink timer.",
   "author": "XSlate Team",
   "permissions": [
     "storage",

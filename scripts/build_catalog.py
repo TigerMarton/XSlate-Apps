@@ -25,6 +25,7 @@ KNOWN_IMPORTS = {
     "xslate.sys_local_date", "xslate.sys_unix_time",
     "xslate.sys_request_update", "xslate.sys_prevent_sleep", "xslate.sys_leave", "xslate.sys_log",
     "xslate.sys_has_plugin", "xslate.sys_set_sleep_agenda",
+    "xslate.sys_imu_enable", "xslate.sys_imu_accel",
     "xslate.ui_keyboard_open", "xslate.ui_keyboard_poll",
     "xslate.net_is_connected", "xslate.net_last_status", "xslate.net_http_get", "xslate.net_download_file",
     "xslate.link_start", "xslate.link_update", "xslate.link_is_first", "xslate.link_peer_name",

@@ -22,7 +22,8 @@ struct SaveBlob {
   uint32_t magic;
   uint8_t roundLenIdx;
   uint8_t lastCat;
-  uint8_t pad[2];
+  uint8_t tiltMode;  // 0 = ON, 1 = INVERT, 2 = OFF
+  uint8_t pad;
   fh::Record record;
   uint8_t mask[fh::Deck::kMaskBytes];
 };
@@ -34,6 +35,24 @@ int gRoundLenIdx = 1;  // 60s default
 int gCat = 0;
 int gCatPage = 0;
 int gResPage = 0;
+bool gHasImu = false;
+uint8_t gTiltMode = 0;  // 0 = ON, 1 = INVERT, 2 = OFF
+
+// Baseline-relative tilt state for Playing screen
+bool gTiltActive = false;
+bool gTiltCalibrated = false;
+bool gTiltArmed = true;
+int32_t gBaseZ = 0;
+int32_t gCalSumZ = 0;
+int gCalSamples = 0;
+int32_t gTiltLastPollMs = 0;
+int32_t gTiltCooldownUntil = 0;
+
+constexpr int32_t kTiltPollMs = 60;
+constexpr int32_t kTiltSettleMs = 600;
+constexpr int32_t kTiltTriggerMg = 420;
+constexpr int32_t kTiltNeutralMg = 180;
+constexpr int32_t kTiltCooldownMs = 700;
 
 fh::Deck gDeck;
 fh::Record gRec{};
@@ -54,6 +73,7 @@ void saveState() {
   b.magic = kSaveMagic;
   b.roundLenIdx = static_cast<uint8_t>(gRoundLenIdx);
   b.lastCat = static_cast<uint8_t>(gCat);
+  b.tiltMode = gTiltMode;
   b.record = gRec;
   std::memcpy(b.mask, gDeck.mask(), sizeof(b.mask));
   fs_write("save.bin", &b, static_cast<int32_t>(sizeof(b)));
@@ -65,18 +85,41 @@ void loadState() {
       b.magic == kSaveMagic) {
     gRoundLenIdx = b.roundLenIdx % fh::kRoundLengthCount;
     gCat = b.lastCat % fh::kCategoryCount;
+    gTiltMode = (b.tiltMode <= 2) ? b.tiltMode : 0;
     gRec = b.record;
     gDeck.setMask(b.mask);
   }
+}
+
+void stopTilt() {
+  if (gTiltActive) {
+    sys_imu_enable(0);
+    gTiltActive = false;
+  }
+  gTiltCalibrated = false;
+  gTiltArmed = true;
 }
 
 void startRound() {
   gRng = fh::Rng(static_cast<uint32_t>(sys_millis()) ^ static_cast<uint32_t>(sys_seed()) ^ gRng.state());
   const int lenSec = fh::kRoundLengths[gRoundLenIdx];
   gRound.begin(gCat, lenSec, gDeck, gRng);
-  gRoundEndMs = sys_millis() + lenSec * 1000;
+  const int32_t now = sys_millis();
+  gRoundEndMs = now + lenSec * 1000;
   gLastBarSegs = fh::kBarSegments;
   sys_prevent_sleep(1);
+  if (gHasImu && gTiltMode != 2) {
+    gTiltActive = (sys_imu_enable(1) != 0);
+    gTiltCalibrated = false;
+    gTiltArmed = true;
+    gBaseZ = 0;
+    gCalSumZ = 0;
+    gCalSamples = 0;
+    gTiltLastPollMs = now;
+    gTiltCooldownUntil = now + kTiltSettleMs;
+  } else {
+    stopTilt();
+  }
   gScreen = Screen::Playing;
   saveState();
   requestDraw(XSLATE_REFRESH_FULL);
@@ -84,6 +127,7 @@ void startRound() {
 
 void finishRound() {
   gRound.expire();
+  stopTilt();
   sys_prevent_sleep(0);
   gRec.push(gCat, gRound.score());
   gResPage = 0;
@@ -120,6 +164,14 @@ void drawTitle() {
   std::snprintf(lenLbl, sizeof(lenLbl), "ROUND TIME: %ds", fh::kRoundLengths[gRoundLenIdx]);
   xui_draw_button(bx, y, bw, bh, lenLbl, 0, XSLATE_FONT_UI);
   y += bh + gap;
+
+  if (gHasImu) {
+    const char* tiltLbl = (gTiltMode == 0) ? "TILT CONTROLS: ON"
+                        : (gTiltMode == 1) ? "TILT CONTROLS: INVERT"
+                                           : "TILT CONTROLS: OFF";
+    xui_draw_button(bx, y, bw, bh, tiltLbl, 0, XSLATE_FONT_UI);
+    y += bh + gap;
+  }
 
   xui_draw_button(bx, y, bw, bh, "HOW TO PLAY", 0, XSLATE_FONT_UI);
 
@@ -169,10 +221,11 @@ void drawReady() {
   xui_draw_wrapped(XSLATE_FONT_UI, 32, 186, gW - 64, 72, fh::kCategories[gCat].hint, 1, 1);
 
   gfx_rect(32, 286, gW - 64, 210, 3, 1);
-  xui_draw_wrapped(
-      XSLATE_FONT_UI, 46, 306, gW - 92, 170,
-      "HOLD THE SCREEN FACING OUT ON YOUR FOREHEAD.\n\nBOTTOM / DOWN = GOT IT\nTOP / UP = PASS",
-      1, 1);
+  const char* readyHint =
+      (gHasImu && gTiltMode != 2)
+          ? "HOLD THE SCREEN FACING OUT ON YOUR FOREHEAD.\n\nTILT DOWN / BOTTOM = GOT IT\nTILT UP / TOP = PASS"
+          : "HOLD THE SCREEN FACING OUT ON YOUR FOREHEAD.\n\nBOTTOM / DOWN = GOT IT\nTOP / UP = PASS";
+  xui_draw_wrapped(XSLATE_FONT_UI, 46, 306, gW - 92, 170, readyHint, 1, 1);
 
   xui_draw_button(48, gH - 110, gW - 96, 64, "START ROUND", 1, XSLATE_FONT_UI);
 }
@@ -260,7 +313,7 @@ void drawRules() {
       1, 0);
   xui_draw_wrapped(
       XSLATE_FONT_TILE, 18, 200, gW - 36, 110,
-      "PRESS DOWN (OR TAP THE BOTTOM BUTTON) WHEN YOU GUESS IT. PRESS UP (OR TAP TOP) TO PASS.",
+      "NOD FORWARD / DOWN (OR PRESS DOWN / TAP BOTTOM) WHEN YOU GUESS IT. TILT BACK / UP (OR PRESS UP / TAP TOP) TO PASS.",
       1, 0);
   xui_draw_wrapped(
       XSLATE_FONT_TILE, 18, 320, gW - 36, 120,
@@ -276,12 +329,17 @@ XSLATE_EXPORT(app_init) void app_init(void) {
   gW = gfx_screen_w();
   gH = gfx_screen_h();
   loadState();
+  gHasImu = (sys_imu_enable(1) != 0);
+  if (gHasImu) {
+    sys_imu_enable(0);
+  }
   requestDraw(XSLATE_REFRESH_FULL);
 }
 
 XSLATE_EXPORT(app_loop) void app_loop(void) {
   if (gScreen == Screen::Playing && gRound.live()) {
-    const int32_t remMs = gRoundEndMs - sys_millis();
+    const int32_t now = sys_millis();
+    const int32_t remMs = gRoundEndMs - now;
     if (remMs <= 0) {
       finishRound();
       return;
@@ -304,6 +362,50 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
       else requestDraw();
       return;
     }
+    if (gTiltActive && (now - gTiltLastPollMs) >= kTiltPollMs) {
+      gTiltLastPollMs = now;
+      int32_t xyz[3] = {0, 0, 0};
+      if (sys_imu_accel(xyz)) {
+        if (!gTiltCalibrated) {
+          if (now >= gTiltCooldownUntil) {
+            gCalSumZ += xyz[2];
+            ++gCalSamples;
+            if (gCalSamples >= 3) {
+              gBaseZ = gCalSumZ / gCalSamples;
+              gTiltCalibrated = true;
+              gTiltArmed = true;
+            }
+          }
+        } else {
+          int32_t dz = xyz[2] - gBaseZ;
+          if (gTiltMode == 1) dz = -dz;
+          const int32_t absDz = dz < 0 ? -dz : dz;
+          if (!gTiltArmed) {
+            if (absDz <= kTiltNeutralMg && now >= gTiltCooldownUntil) {
+              gTiltArmed = true;
+            }
+          } else if (now >= gTiltCooldownUntil) {
+            // Nod forward/down tips +Z toward the floor (dz <= -420 mg) -> GOT IT
+            // Tilt back/up tips +Z toward the ceiling (dz >= +420 mg) -> PASS
+            if (dz <= -kTiltTriggerMg) {
+              gTiltArmed = false;
+              gTiltCooldownUntil = now + kTiltCooldownMs;
+              gRound.got(gDeck, gRng);
+              if (!gRound.live()) finishRound();
+              else requestDraw();
+              return;
+            } else if (dz >= kTiltTriggerMg) {
+              gTiltArmed = false;
+              gTiltCooldownUntil = now + kTiltCooldownMs;
+              gRound.missed(gDeck, gRng);
+              if (!gRound.live()) finishRound();
+              else requestDraw();
+              return;
+            }
+          }
+        }
+      }
+    }
   }
 
   if (input_was_pressed(XSLATE_BTN_BACK)) {
@@ -312,6 +414,7 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
       return;
     }
     if (gScreen == Screen::Playing) {
+      stopTilt();
       sys_prevent_sleep(0);
     }
     gScreen = Screen::Title;
@@ -331,6 +434,10 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
     y += bh + gap;
     if (hit(tx, ty, bx, y, bw, bh)) { gRoundLenIdx = (gRoundLenIdx + 1) % fh::kRoundLengthCount; saveState(); requestDraw(); return; }
     y += bh + gap;
+    if (gHasImu) {
+      if (hit(tx, ty, bx, y, bw, bh)) { gTiltMode = static_cast<uint8_t>((gTiltMode + 1) % 3); saveState(); requestDraw(); return; }
+      y += bh + gap;
+    }
     if (hit(tx, ty, bx, y, bw, bh)) { gScreen = Screen::Rules; requestDraw(XSLATE_REFRESH_FULL); return; }
   } else if (gScreen == Screen::Categories) {
     if (hit(tx, ty, 14, 14, 96, 40)) { gScreen = Screen::Title; requestDraw(XSLATE_REFRESH_FULL); return; }
@@ -392,6 +499,7 @@ XSLATE_EXPORT(app_render) void app_render(void) {
 }
 
 XSLATE_EXPORT(app_on_exit) void app_on_exit(void) {
+  stopTilt();
   sys_prevent_sleep(0);
   saveState();
 }
