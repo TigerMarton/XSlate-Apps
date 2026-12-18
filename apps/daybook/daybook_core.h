@@ -1,419 +1,295 @@
 #pragma once
 
+// Calendar rules and storage format. Freestanding C++17: no Arduino, no
+// renderer, no SD card, so host-tests/calendar drives all of it on a PC.
+//
+// A day is a number: days since 1970-01-01 in the device's LOCAL calendar.
+// The activity turns the clock into one (via localtime_r); nothing in here
+// knows about timezones, so DST can never move an event.
+
+#include <cstddef>
 #include <cstdint>
-#include <cstdio>
-#include <cstring>
-#include <cstdlib>
-#include "../../sdk/xslate_api.h"
+#include <string>
+#include <vector>
 
-namespace db {
+namespace daybook {
 
-constexpr int kMaxEvents = 256;
-constexpr int kMaxSynced = 320;
-constexpr int kMaxTasks = 200;
-constexpr int kMaxFeeds = 8;
-constexpr int kMaxLists = 4;
+using Day = int32_t;
 
-enum Repeat : uint8_t {
-  kRepNone = 0,
-  kRepDaily = 1,
-  kRepWeekly = 2,
-  kRepMonthly = 3,
-  kRepYearly = 4,
+struct Date {
+  int y = 1970;
+  int m = 1;  // 1..12
+  int d = 1;  // 1..31
 };
+
+Day daysFromCivil(int y, int m, int d);
+Date civilFromDays(Day day);
+int weekday(Day day);  // 0 = Sunday
+int daysInMonth(int y, int m);
+int isoWeek(Day day);  // 1..53, ISO 8601
+// The same day number `months` later (or earlier); the day clamps to the month
+// end (31st -> 30th/28th).
+Day addMonths(Day day, int months);
+// The days the file format can hold: 1970-01-01 to 2200-12-31. A date outside
+// them would not be read back.
+Day clampDay(Day day);
+
+// Dates = the start day plus a list of other days picked by hand (events only).
+enum class Repeat : uint8_t { None, Daily, Weekly, Monthly, Yearly, Dates };
+constexpr size_t kMaxDates = 24;  // picked days besides the start
+
+constexpr size_t kMaxEvents = 400;
+constexpr size_t kMaxFrom = 7;  // the name tag of whoever shared an item
+constexpr size_t kMaxTitle = 60;
+constexpr size_t kMaxLocation = 60;
+constexpr size_t kMaxNote = 240;
+constexpr size_t kMaxFileBytes = 96 * 1024;
 
 struct Event {
-  int32_t ymd = 0;       // YYYYMMDD
-  int16_t hhmm = -1;     // -1 = all-day, else HH*100+MM
-  uint8_t repeat = 0;    // Repeat enum (or feedIdx for synced)
-  uint8_t isSynced = 0;
-  char title[56] = {};
+  uint32_t id = 0;
+  std::string title;
+  std::string location;
+  std::string note;
+  Day start = 0;  // first day
+  Day end = 0;    // last day, inclusive; never before start
+  bool allDay = true;
+  int16_t startMin = 0;  // minutes after midnight, used when !allDay
+  int16_t endMin = 0;    // 0 with !allDay means "no end time"
+  Repeat repeat = Repeat::None;
+  uint16_t every = 1;  // every N days / weeks / months / years
+  bool hasUntil = false;
+  Day until = 0;           // last day an occurrence may START on
+  std::string from;        // who it came from when shared by another reader (a short name tag), else empty
+  std::vector<Day> dates;  // Repeat::Dates: the other days it happens on, sorted, never the start itself
 };
+
+// One showing of an event: [start, end] in days. Repeats shift both.
+struct Occurrence {
+  size_t event = 0;  // index into the event list
+  Day start = 0;
+  Day end = 0;
+};
+
+// Every occurrence overlapping [from, to], unsorted.
+void occurrencesIn(const std::vector<Event>& events, Day from, Day to, std::vector<Occurrence>& out);
+
+// The occurrences touching `day`: all-day first, then by time, then title.
+void occurrencesOn(const std::vector<Event>& events, Day day, std::vector<Occurrence>& out);
+
+// A fixed-size answer for a month grid: bit i of the result is set when
+// day (first + i) has at least one occurrence. Covers 42 days.
+uint64_t busyDays(const std::vector<Event>& events, Day first);
+
+// "09:30" or "9:30 AM".
+std::string formatMinutes(int minutes, bool twelveHour);
+// "2026-11-25".
+std::string formatDate(Day day);
+// "11.20-11.24" style short span for a multi-day event.
+std::string formatSpan(Day start, Day end);
+// Parses "YYYY-MM-DD"; false when it is not a real date.
+bool parseDate(const std::string& text, Day& out);
+
+// What the title fonts can draw: Latin-1 is kept; o and u with double acute
+// (Hungarian) become o and u with umlaut; anything else past Latin-1 becomes
+// '?'. Display only: what is stored keeps the real letters.
+std::string foldForDisplay(const std::string& utf8);
+
+// Text-file form, one event per line, tab separated, text escaped.
+std::string serialize(const std::vector<Event>& events);
+// Reads that form. Bad lines are skipped, never fatal; returns the count kept.
+size_t parse(const std::string& text, std::vector<Event>& out);
+
+// The text with its first letter in capitals: a-z, Latin-1 lowercase, and the
+// Hungarian double-acute o and u. Anything else is left alone. Applied when a
+// title is saved, so a title always starts with a capital.
+std::string capitalizeFirst(const std::string& text);
+
+// The next unused id.
+uint32_t nextId(const std::vector<Event>& events);
+
+// --- To-dos
+// -------------------------------------------------------------------
+//
+// A task belongs to one list. It has a created day, an optional due day, and
+// a done day once it is ticked. A task with a due day also shows on the
+// calendar; an open one whose due day has passed is "overdue".
+
+constexpr size_t kMaxTasks = 500;
+constexpr size_t kMaxLists = 14;
+constexpr size_t kMaxTaskTitle = 60;
+constexpr size_t kMaxTaskNote = 240;
+constexpr size_t kMaxListName = 30;
+constexpr size_t kMaxTaskFileBytes = 160 * 1024;
+constexpr uint32_t kMainList = 1;  // the default list: can be renamed, never removed
+constexpr const char* kMainListName = "Main Tasks";
+constexpr const char* kOldMainListName = "Main To-Do's";  // renamed once, on load, if never renamed by hand
 
 struct Task {
-  uint8_t listIdx = 0;
-  uint8_t done = 0;
-  uint8_t star = 0;
-  int32_t dueYmd = 0;  // 0 = no due date
-  char title[56] = {};
+  uint32_t id = 0;
+  uint32_t list = kMainList;
+  std::string title;
+  std::string note;
+  Day created = 0;
+  bool hasDue = false;
+  Day due = 0;
+  bool done = false;
+  Day doneOn = 0;
+  int doneMin = -1;              // minute of the day it was ticked, -1 when not known
+  Repeat repeat = Repeat::None;  // needs a due day; ticking it leaves a fresh copy due next time (Dates: the next picked day)
+  uint16_t every = 1;
+  std::string from;   // as for Event
+  bool star = false;  // marked important: sorts first and shows a star
+  std::vector<Day> dates;  // Repeat::Dates: the other days it comes back on, sorted, never the due day itself
 };
 
-struct Feed {
-  char name[24] = {};
-  char url[224] = {};
+struct TaskList {
+  uint32_t id = 0;
+  std::string name;
 };
 
-inline constexpr const char* kListNames[kMaxLists] = {"GENERAL", "WORK", "PERSONAL", "SHOPPING"};
-inline constexpr const char* kMonthShort[12] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
-                                                "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
-inline constexpr const char* kMonthFull[12] = {"JANUARY", "FEBRUARY", "MARCH",     "APRIL",   "MAY",      "JUNE",
-                                               "JULY",    "AUGUST",   "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"};
-inline constexpr const char* kWdayShort[7] = {"S", "M", "T", "W", "T", "F", "S"};
+bool isOverdue(const Task& task,
+               Day today);  // open, has a due day, due day before today
 
-// ---------------------------------------------------------------------------
-// Date Math
-// ---------------------------------------------------------------------------
+std::string serializeTasks(const std::vector<Task>& tasks);
+size_t parseTasks(const std::string& text, std::vector<Task>& out);
+std::string serializeLists(const std::vector<TaskList>& lists);
+size_t parseLists(const std::string& text, std::vector<TaskList>& out);
 
-inline bool isLeap(int y) { return (y % 4 == 0 && y % 100 != 0) || (y % 400 == 0); }
+// Makes the pair safe to use: the default list exists (first, named
+// kMainListName if the file had none), names are not empty, and a task whose
+// list is gone moves to the default list.
+void repairLists(std::vector<TaskList>& lists, std::vector<Task>& tasks);
 
-inline int daysInMonth(int y, int m) {
-  static constexpr int kD[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-  if (m < 1 || m > 12) return 30;
-  return (m == 2 && isLeap(y)) ? 29 : kD[m - 1];
-}
+// The due day after `due` for a repeating task, never before `today`.
+Day nextDue(Day due, Repeat repeat, int every, Day today);
+// A repeating task that was just ticked leaves a fresh, open copy due next time
+// and loses its own repeat (it is now one finished task). False when it does not
+// repeat, has no due day, or the list is full.
+bool spawnNext(std::vector<Task>& tasks, size_t index, Day today);
+// Ticks task `index` (day and minute) and spawns the next copy when it repeats.
+// True when a copy was added.
+bool completeTask(std::vector<Task>& tasks, size_t index, Day today, int nowMin);
 
-inline int32_t makeYmd(int y, int m, int d) { return y * 10000 + m * 100 + d; }
-inline int ymdYear(int32_t ymd) { return ymd / 10000; }
-inline int ymdMonth(int32_t ymd) { return (ymd / 100) % 100; }
-inline int ymdDay(int32_t ymd) { return ymd % 100; }
+uint32_t nextTaskId(const std::vector<Task>& tasks);
+uint32_t nextListId(const std::vector<TaskList>& lists);
+// Index of the list with this id, or 0 when there is none.
+size_t listIndex(const std::vector<TaskList>& lists, uint32_t id);
 
-// Sakamoto's algorithm: 0=Sun..6=Sat
-inline int dayOfWeek(int y, int m, int d) {
-  static constexpr int t[12] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
-  if (m < 3) --y;
-  return (y + y / 4 - y / 100 + y / 400 + t[m - 1] + d) % 7;
-}
+// Indexes into `tasks`. One list in screen order: open ones (due soonest first,
+// undated last), then done ones (latest first).
+void tasksOfList(const std::vector<Task>& tasks, uint32_t list, std::vector<size_t>& out);
+// Every task due on `day`, open ones first.
+void tasksDueOn(const std::vector<Task>& tasks, Day day, std::vector<size_t>& out);
+// Open tasks past their due day, oldest due first.
+void overdueTasks(const std::vector<Task>& tasks, Day today, std::vector<size_t>& out);
+// Like busyDays for tasks: bit i of `any` is set when a task is due on
+// (first + i); bit i of `open` when one of them is not done. 42 days.
+void taskBusy(const std::vector<Task>& tasks, Day first, uint64_t& any, uint64_t& open);
 
-// Civil days since 1970-01-01 (Howard Hinnant algorithm)
-inline int32_t ymdToSerial(int32_t ymd) {
-  int y = ymdYear(ymd), m = ymdMonth(ymd), d = ymdDay(ymd);
-  y -= (m <= 2);
-  const int era = (y >= 0 ? y : y - 399) / 400;
-  const unsigned yoe = static_cast<unsigned>(y - era * 400);
-  const unsigned doy = (153u * static_cast<unsigned>(m + (m > 2 ? -3 : 9)) + 2u) / 5u + static_cast<unsigned>(d) - 1u;
-  const unsigned doe = yoe * 365u + yoe / 4u - yoe / 100u + doy;
-  return era * 146097 + static_cast<int32_t>(doe) - 719468;
-}
+// --- Search
+// -------------------------------------------------------------------
+//
+// Matching ignores case and accents: "arvizturo" finds "Arvizturo", "ARVIZTURO"
+// and the Hungarian spelling with accents. Several words must all appear (in
+// any order).
 
-inline int32_t serialToYmd(int32_t z) {
-  z += 719468;
-  const int era = (z >= 0 ? z : z - 146096) / 146097;
-  const unsigned doe = static_cast<unsigned>(z - era * 146097);
-  const unsigned yoe = (doe - doe / 1460u + doe / 36524u - doe / 146096u) / 365u;
-  int y = static_cast<int>(yoe) + era * 400;
-  const unsigned doy = doe - (365u * yoe + yoe / 4u - yoe / 100u);
-  const unsigned mp = (5u * doy + 2u) / 153u;
-  const int d = static_cast<int>(doy - (153u * mp + 2u) / 5u + 1u);
-  const int m = static_cast<int>(mp + (mp < 10u ? 3u : -9u));
-  y += (m <= 2);
-  return makeYmd(y, m, d);
-}
+// Lower case, accents dropped (Latin-1 letters and the Hungarian double acute o
+// and u), for matching only.
+std::string searchKey(const std::string& text);
+// True when every word of `key` (already a searchKey) is somewhere in the
+// event's title, place or note.
+bool matchesQuery(const Event& event, const std::string& key);
+// The same for a task's title and note.
+bool matchesQuery(const Task& task, const std::string& key);
 
-inline int32_t addDays(int32_t ymd, int delta) { return serialToYmd(ymdToSerial(ymd) + delta); }
+// --- Sleep-screen agenda
+// --------------------------------------------------------
+//
+// What the sleep screen shows: today's events that are not over yet, today's
+// open to-dos, a count of overdue ones, and (optionally) tomorrow's events and
+// to-dos. The planner below fits it in a given height, so the layout is tested
+// on the host; the drawing is the only part left on the device.
 
-inline bool eventOccursOn(const Event& ev, int32_t ymd) {
-  if (ev.ymd == ymd) return true;
-  if (ev.isSynced || ev.repeat == kRepNone || ymd < ev.ymd) return false;
-  switch (ev.repeat) {
-    case kRepDaily: return true;
-    case kRepWeekly: return ((ymdToSerial(ymd) - ymdToSerial(ev.ymd)) % 7) == 0;
-    case kRepMonthly: return ymdDay(ymd) == ymdDay(ev.ymd);
-    case kRepYearly: return ymdMonth(ymd) == ymdMonth(ev.ymd) && ymdDay(ymd) == ymdDay(ev.ymd);
-  }
-  return false;
-}
-
-// ---------------------------------------------------------------------------
-// Store State
-// ---------------------------------------------------------------------------
-
-struct Store {
-  Event events[kMaxEvents];
-  int eventCount = 0;
-
-  Event synced[kMaxSynced];
-  int syncedCount = 0;
-
-  Task tasks[kMaxTasks];
-  int taskCount = 0;
-
-  Feed feeds[kMaxFeeds];
-  int feedCount = 0;
-
-  // Undo buffer for last deleted event/task
-  bool hasUndoEvent = false;
-  Event undoEvent{};
-  bool hasUndoTask = false;
-  Task undoTask{};
+enum class AgendaKind : uint8_t { Event, Task };
+struct AgendaItem {
+  AgendaKind kind = AgendaKind::Event;
+  std::string text;  // "09:30  Dentist" or the task's title; already folded for display
+};
+struct Agenda {
+  std::vector<AgendaItem> today;     // events not over yet, then open tasks due today
+  std::vector<AgendaItem> tomorrow;  // events, then open tasks due tomorrow
+  size_t overdue = 0;                // open tasks past their due day
+  bool pastEvents = false;           // some of today's events are already over (and hidden)
 };
 
-inline bool dayHasActivity(const Store& st, int32_t ymd) {
-  for (int i = 0; i < st.eventCount; ++i) {
-    if (eventOccursOn(st.events[i], ymd)) return true;
-  }
-  for (int i = 0; i < st.syncedCount; ++i) {
-    if (st.synced[i].ymd == ymd) return true;
-  }
-  for (int i = 0; i < st.taskCount; ++i) {
-    if (!st.tasks[i].done && st.tasks[i].dueYmd == ymd) return true;
-  }
-  return false;
-}
+// A timed event is over at its end time; with no end time, an hour after it
+// starts. A multi-day one that began earlier runs to its end time on the last
+// day. All-day events are never over before midnight.
+bool eventOver(const Event& event, const Occurrence& occurrence, Day today, int nowMinutes);
+Agenda buildAgenda(const std::vector<Event>& events, const std::vector<Task>& tasks, Day today, int nowMinutes,
+                   bool twelveHour);
 
-inline int collectDayEvents(const Store& st, int32_t ymd, Event* out, int maxOut) {
-  int n = 0;
-  for (int i = 0; i < st.eventCount && n < maxOut; ++i) {
-    if (eventOccursOn(st.events[i], ymd)) out[n++] = st.events[i];
-  }
-  for (int i = 0; i < st.syncedCount && n < maxOut; ++i) {
-    if (st.synced[i].ymd == ymd) out[n++] = st.synced[i];
-  }
-  // Simple sort by hhmm (all-day -1 first)
-  for (int i = 0; i < n; ++i) {
-    for (int j = i + 1; j < n; ++j) {
-      if (out[j].hhmm < out[i].hhmm) {
-        Event tmp = out[i];
-        out[i] = out[j];
-        out[j] = tmp;
-      }
-    }
-  }
-  return n;
-}
+enum class AgendaStyle : uint8_t {
+  Event,     // an event of today (nothing in front of it)
+  Task,      // an open to-do of today (drawn with an empty box in front of it)
+  Strong,    // "2 overdue"
+  Summary,   // Small size: "Due: 2   Today: 3   Tomorrow: 4"
+  Rule,      // a thin line between today and tomorrow
+  TomHead,   // "Tomorrow, Sat 28 Nov"
+  TomEvent,  // tomorrow's rows
+  TomTask,
+  More,  // "+3 more"
+};
+struct AgendaLine {
+  AgendaStyle style = AgendaStyle::Event;
+  std::string text;
+};
+struct AgendaMetrics {  // pixel heights of one line of each style, and the
+                        // height there is to fill
+  int item = 0;         // Event and Task
+  int strong = 0, summary = 0, rule = 0, tomHead = 0;
+  int tomItem = 0;  // TomEvent and TomTask
+  int more = 0;
+  int avail = 0;
+};
+// How much the sleep screen says. Large and Normal list the day; Small only
+// counts.
+enum class AgendaSize : uint8_t { Small, Normal, Large };
+struct AgendaOptions {
+  AgendaSize size = AgendaSize::Large;
+  bool evening = false;  // late enough that tomorrow is what matters
+  bool tomorrow = true;  // show tomorrow at all
+};
+// The lines to draw, top to bottom, whose heights add up to at most `avail`. In
+// the evening tomorrow gets up to 8 rows and today at most 4; otherwise
+// tomorrow gets up to 4 and today the rest of the room. Small gives one Summary
+// line.
+std::vector<AgendaLine> layoutAgenda(const Agenda& agenda, const AgendaMetrics& metrics,
+                                     const std::string& tomorrowTitle, const AgendaOptions& options);
+constexpr int kEveningMinute = 21 * 60;
 
-// ---------------------------------------------------------------------------
-// Plain-Text V1 Persistence (compatible with daybook-web browser plugin)
-// ---------------------------------------------------------------------------
+// --- Settings
+// -----------------------------------------------------------------
+//
+// settings.txt: "key=value" lines. The app writes it; the sleep screen reads
+// it. Unknown keys are ignored and a missing one keeps its default, so an older
+// file still works.
 
-inline char gIoBuf[32768];
+constexpr size_t kMaxSettingsBytes = 512;
 
-inline void trimCrLf(char* s) {
-  size_t n = std::strlen(s);
-  while (n > 0 && (s[n - 1] == '\r' || s[n - 1] == '\n' || s[n - 1] == ' ')) s[--n] = '\0';
-}
+struct Settings {
+  int firstDay = 1;  // 0 Sunday, 1 Monday, 6 Saturday
+  bool weekNumbers = true;
+  bool listHome = false;  // the home screen is the upcoming list...
+  bool weekHome = false;  // ...or else a week (true) or a month (false)
+  bool agenda = false;    // draw the agenda on the sleep screen
+  int agendaSize = 2;     // 0 Small, 1 Normal, 2 Large
+  bool tomorrow = true;   // with tomorrow under today
+  bool agendaBottom = false;
+  std::string nick;  // this reader's name tag, sent with what it shares (up to kMaxFrom)
+  bool clock12 = false;  // 12-hour clock (AM/PM) instead of 24-hour
+};
+Settings parseSettings(const std::string& text);
+std::string serializeSettings(const Settings& settings);
 
-inline void saveEvents(const Store& st) {
-  size_t pos = 0;
-  for (int i = 0; i < st.eventCount && pos + 96 < sizeof(gIoBuf); ++i) {
-    const Event& e = st.events[i];
-    int w = std::snprintf(gIoBuf + pos, sizeof(gIoBuf) - pos, "%d\t%d\t%u\t%s\n",
-                          e.ymd, static_cast<int>(e.hhmm), static_cast<unsigned>(e.repeat), e.title);
-    if (w > 0) pos += static_cast<size_t>(w);
-  }
-  fs_write("events.txt", gIoBuf, static_cast<int32_t>(pos));
-}
-
-inline void saveSynced(const Store& st) {
-  size_t pos = 0;
-  for (int i = 0; i < st.syncedCount && pos + 96 < sizeof(gIoBuf); ++i) {
-    const Event& e = st.synced[i];
-    int w = std::snprintf(gIoBuf + pos, sizeof(gIoBuf) - pos, "%d\t%d\t%u\t%s\n",
-                          e.ymd, static_cast<int>(e.hhmm), static_cast<unsigned>(e.repeat), e.title);
-    if (w > 0) pos += static_cast<size_t>(w);
-  }
-  fs_write("synced_events.txt", gIoBuf, static_cast<int32_t>(pos));
-}
-
-inline void saveTasks(const Store& st) {
-  size_t pos = 0;
-  for (int i = 0; i < st.taskCount && pos + 96 < sizeof(gIoBuf); ++i) {
-    const Task& t = st.tasks[i];
-    int w = std::snprintf(gIoBuf + pos, sizeof(gIoBuf) - pos, "%u\t%u\t%u\t%d\t%s\n",
-                          static_cast<unsigned>(t.listIdx), static_cast<unsigned>(t.done),
-                          static_cast<unsigned>(t.star), t.dueYmd, t.title);
-    if (w > 0) pos += static_cast<size_t>(w);
-  }
-  fs_write("tasks.txt", gIoBuf, static_cast<int32_t>(pos));
-}
-
-inline void saveFeeds(const Store& st) {
-  size_t pos = 0;
-  for (int i = 0; i < st.feedCount && pos + 260 < sizeof(gIoBuf); ++i) {
-    int w = std::snprintf(gIoBuf + pos, sizeof(gIoBuf) - pos, "%s\t%s\n", st.feeds[i].name, st.feeds[i].url);
-    if (w > 0) pos += static_cast<size_t>(w);
-  }
-  fs_write("feeds.txt", gIoBuf, static_cast<int32_t>(pos));
-}
-
-inline void loadEventFile(const char* fname, Event* arr, int& count, int maxCount, bool isSynced) {
-  count = 0;
-  int32_t n = fs_read(fname, gIoBuf, static_cast<int32_t>(sizeof(gIoBuf) - 1));
-  if (n <= 0) return;
-  gIoBuf[n] = '\0';
-  char* p = gIoBuf;
-  while (*p && count < maxCount) {
-    char* nl = std::strchr(p, '\n');
-    if (nl) *nl = '\0';
-    trimCrLf(p);
-    if (p[0] && p[0] != '#') {
-      char* t1 = std::strchr(p, '\t');
-      char* t2 = t1 ? std::strchr(t1 + 1, '\t') : nullptr;
-      char* t3 = t2 ? std::strchr(t2 + 1, '\t') : nullptr;
-      if (t1 && t2 && t3) {
-        Event& e = arr[count++];
-        e = Event{};
-        e.ymd = std::atoi(p);
-        e.hhmm = static_cast<int16_t>(std::atoi(t1 + 1));
-        e.repeat = static_cast<uint8_t>(std::atoi(t2 + 1));
-        e.isSynced = isSynced ? 1 : 0;
-        std::snprintf(e.title, sizeof(e.title), "%s", t3 + 1);
-      }
-    }
-    if (!nl) break;
-    p = nl + 1;
-  }
-}
-
-inline void loadAll(Store& st) {
-  loadEventFile("events.txt", st.events, st.eventCount, kMaxEvents, false);
-  loadEventFile("synced_events.txt", st.synced, st.syncedCount, kMaxSynced, true);
-
-  st.taskCount = 0;
-  int32_t tn = fs_read("tasks.txt", gIoBuf, static_cast<int32_t>(sizeof(gIoBuf) - 1));
-  if (tn > 0) {
-    gIoBuf[tn] = '\0';
-    char* p = gIoBuf;
-    while (*p && st.taskCount < kMaxTasks) {
-      char* nl = std::strchr(p, '\n');
-      if (nl) *nl = '\0';
-      trimCrLf(p);
-      if (p[0] && p[0] != '#') {
-        char* t1 = std::strchr(p, '\t');
-        char* t2 = t1 ? std::strchr(t1 + 1, '\t') : nullptr;
-        char* t3 = t2 ? std::strchr(t2 + 1, '\t') : nullptr;
-        char* t4 = t3 ? std::strchr(t3 + 1, '\t') : nullptr;
-        if (t1 && t2 && t3 && t4) {
-          Task& tk = st.tasks[st.taskCount++];
-          tk = Task{};
-          tk.listIdx = static_cast<uint8_t>(std::atoi(p) % kMaxLists);
-          tk.done = static_cast<uint8_t>(std::atoi(t1 + 1) ? 1 : 0);
-          tk.star = static_cast<uint8_t>(std::atoi(t2 + 1) ? 1 : 0);
-          tk.dueYmd = std::atoi(t3 + 1);
-          std::snprintf(tk.title, sizeof(tk.title), "%s", t4 + 1);
-        }
-      }
-      if (!nl) break;
-      p = nl + 1;
-    }
-  }
-
-  st.feedCount = 0;
-  int32_t fn = fs_read("feeds.txt", gIoBuf, static_cast<int32_t>(sizeof(gIoBuf) - 1));
-  if (fn > 0) {
-    gIoBuf[fn] = '\0';
-    char* p = gIoBuf;
-    while (*p && st.feedCount < kMaxFeeds) {
-      char* nl = std::strchr(p, '\n');
-      if (nl) *nl = '\0';
-      trimCrLf(p);
-      if (p[0] && p[0] != '#') {
-        char* tab = std::strchr(p, '\t');
-        Feed& fd = st.feeds[st.feedCount++];
-        fd = Feed{};
-        if (tab) {
-          *tab = '\0';
-          std::snprintf(fd.name, sizeof(fd.name), "%s", p);
-          std::snprintf(fd.url, sizeof(fd.url), "%s", tab + 1);
-        } else {
-          std::snprintf(fd.name, sizeof(fd.name), "FEED %d", st.feedCount);
-          std::snprintf(fd.url, sizeof(fd.url), "%s", p);
-        }
-      }
-      if (!nl) break;
-      p = nl + 1;
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
-// RFC 5545 .ics Parser (Google Calendar & Apple iCloud private feeds)
-// ---------------------------------------------------------------------------
-
-inline int parseIcsIntoSynced(Store& st, const char* filename, uint8_t feedIdx, int32_t minYmd, int32_t maxYmd) {
-  int32_t n = fs_read(filename, gIoBuf, static_cast<int32_t>(sizeof(gIoBuf) - 1));
-  if (n <= 0) return 0;
-  gIoBuf[n] = '\0';
-
-  bool inEvent = false;
-  int32_t curYmd = 0;
-  int16_t curHhmm = -1;
-  char curTitle[56] = {};
-  int added = 0;
-
-  char* p = gIoBuf;
-  while (*p && st.syncedCount < kMaxSynced) {
-    char* nl = std::strchr(p, '\n');
-    if (nl) *nl = '\0';
-    trimCrLf(p);
-
-    if (std::strcmp(p, "BEGIN:VEVENT") == 0) {
-      inEvent = true;
-      curYmd = 0;
-      curHhmm = -1;
-      curTitle[0] = '\0';
-    } else if (std::strcmp(p, "END:VEVENT") == 0) {
-      if (inEvent && curYmd >= minYmd && curYmd <= maxYmd && curTitle[0] && st.syncedCount < kMaxSynced) {
-        Event& e = st.synced[st.syncedCount++];
-        e = Event{};
-        e.ymd = curYmd;
-        e.hhmm = curHhmm;
-        e.repeat = feedIdx;
-        e.isSynced = 1;
-        std::snprintf(e.title, sizeof(e.title), "%s", curTitle);
-        ++added;
-      }
-      inEvent = false;
-    } else if (inEvent) {
-      if (std::strncmp(p, "DTSTART", 7) == 0) {
-        const char* col = std::strchr(p, ':');
-        if (col && std::strlen(col + 1) >= 8) {
-          const char* d = col + 1;
-          int y = (d[0] - '0') * 1000 + (d[1] - '0') * 100 + (d[2] - '0') * 10 + (d[3] - '0');
-          int m = (d[4] - '0') * 10 + (d[5] - '0');
-          int dy = (d[6] - '0') * 10 + (d[7] - '0');
-          if (y >= 1970 && y <= 2100 && m >= 1 && m <= 12 && dy >= 1 && dy <= 31) {
-            curYmd = makeYmd(y, m, dy);
-          }
-          if (d[8] == 'T' && std::strlen(d) >= 13) {
-            int hh = (d[9] - '0') * 10 + (d[10] - '0');
-            int mm = (d[11] - '0') * 10 + (d[12] - '0');
-            if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
-              curHhmm = static_cast<int16_t>(hh * 100 + mm);
-            }
-          }
-        }
-      } else if (std::strncmp(p, "SUMMARY", 7) == 0) {
-        const char* col = std::strchr(p, ':');
-        if (col) {
-          // Unescape \, \; \n
-          int oi = 0;
-          for (const char* s = col + 1; *s && oi + 1 < static_cast<int>(sizeof(curTitle)); ++s) {
-            if (*s == '\\' && s[1]) {
-              ++s;
-              curTitle[oi++] = (*s == 'n' || *s == 'N') ? ' ' : *s;
-            } else {
-              curTitle[oi++] = *s;
-            }
-          }
-          curTitle[oi] = '\0';
-        }
-      }
-    }
-
-    if (!nl) break;
-    p = nl + 1;
-  }
-  return added;
-}
-
-inline bool exportLocalIcs(const Store& st) {
-  size_t pos = 0;
-  pos += static_cast<size_t>(std::snprintf(gIoBuf + pos, sizeof(gIoBuf) - pos,
-                                           "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//XSlate//Daybook//EN\r\n"));
-  for (int i = 0; i < st.eventCount && pos + 200 < sizeof(gIoBuf); ++i) {
-    const Event& e = st.events[i];
-    if (e.hhmm < 0) {
-      pos += static_cast<size_t>(std::snprintf(gIoBuf + pos, sizeof(gIoBuf) - pos,
-                                               "BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:%08d\r\nSUMMARY:%s\r\nEND:VEVENT\r\n",
-                                               e.ymd, e.title));
-    } else {
-      pos += static_cast<size_t>(std::snprintf(gIoBuf + pos, sizeof(gIoBuf) - pos,
-                                               "BEGIN:VEVENT\r\nDTSTART:%08dT%04d00\r\nSUMMARY:%s\r\nEND:VEVENT\r\n",
-                                               e.ymd, static_cast<int>(e.hhmm), e.title));
-    }
-  }
-  pos += static_cast<size_t>(std::snprintf(gIoBuf + pos, sizeof(gIoBuf) - pos, "END:VCALENDAR\r\n"));
-  return fs_write("daybook.ics", gIoBuf, static_cast<int32_t>(pos)) != 0;
-}
-
-}  // namespace db
+}  // namespace daybook

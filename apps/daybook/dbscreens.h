@@ -1,0 +1,680 @@
+#pragma once
+
+// The screens that show things: the month, the upcoming list, a day, an event or a
+// task, the to-do lists, search and settings. Drawing registers hit rectangles;
+// dbroute.h turns the taps into changes.
+
+#include "dbdata.h"
+
+namespace app {
+
+// ---- rows ---------------------------------------------------------------------------------
+
+struct Row {
+  uint8_t kind = 0;  // 0 heading, 1 event, 2 task
+  int idx = 0;       // index into S.events / S.tasks
+  cal::Day day = 0;  // the day it is shown under
+  cal::Day oStart = 0, oEnd = 0;
+  int h = 56;
+  std::string label;  // a heading's text
+};
+
+inline std::vector<Row> g_rows;
+
+constexpr int kHeadH = 36;
+constexpr int kRowH = 58;
+
+// Opens an event from a hit value: the event index and the day it was shown on.
+inline int32_t evValue(const int idx, const cal::Day day) { return (idx << 17) | (day & 0x1FFFF); }
+
+inline void addDayRows(const cal::Day day, const bool withHead, std::vector<Row>& out, const int rowH = kRowH) {
+  std::vector<cal::Occurrence> occ;
+  cal::occurrencesOn(S.events, day, occ);
+  std::vector<size_t> due;
+  cal::tasksDueOn(S.tasks, day, due);
+  if (withHead && (!occ.empty() || !due.empty())) {
+    Row h;
+    h.kind = 0;
+    h.day = day;
+    h.h = kHeadH;
+    h.label = day == S.today ? "Today  " + niceDay(day) : (day == S.today + 1 ? "Tomorrow  " + niceDay(day) : niceDay(day));
+    out.push_back(h);
+  }
+  for (const cal::Occurrence& o : occ) {
+    Row r;
+    r.kind = 1;
+    r.idx = static_cast<int>(o.event);
+    r.day = day;
+    r.oStart = o.start;
+    r.oEnd = o.end;
+    r.h = rowH;
+    out.push_back(r);
+  }
+  for (const size_t i : due) {
+    Row r;
+    r.kind = 2;
+    r.idx = static_cast<int>(i);
+    r.day = day;
+    r.h = rowH;
+    out.push_back(r);
+  }
+}
+
+inline std::string eventSub(const cal::Event& e, const Row& r) {
+  std::string s;
+  const auto add = [&s](const std::string& part) {
+    if (part.empty()) return;
+    if (!s.empty()) s += "   ";
+    s += part;
+  };
+  add(show(e.location));
+  if (r.oEnd > r.oStart) add(cal::formatSpan(r.oStart, r.oEnd));
+  if (e.repeat != cal::Repeat::None) add(repeatLabel(e.repeat, e.every, e.dates.size()));
+  return s;
+}
+
+inline std::string taskSub(const cal::Task& t, const bool withList) {
+  std::string s;
+  const auto add = [&s](const std::string& part) {
+    if (part.empty()) return;
+    if (!s.empty()) s += "   ";
+    s += part;
+  };
+  if (t.done) {
+    add("done " + niceDay(t.doneOn, false) + (t.doneMin >= 0 ? " " + clockText(t.doneMin) : std::string()));
+  } else if (t.hasDue) {
+    add(cal::isOverdue(t, S.today) ? "overdue " + niceDay(t.due) : "due " + niceDay(t.due));
+  }
+  if (withList) add(show(listName(t.list)));
+  if (t.repeat != cal::Repeat::None) add(repeatLabel(t.repeat, t.every, t.dates.size()));
+  return s;
+}
+
+inline void drawEventRow(const Row& r, const int x, const int y, const int w, const int h, const bool opensDay = false) {
+  if (r.idx < 0 || static_cast<size_t>(r.idx) >= S.events.size()) return;
+  const cal::Event& e = S.events[static_cast<size_t>(r.idx)];
+  const int tc = S.clock12 ? 84 : 66;
+  const std::string when = e.allDay ? std::string("All day") : (r.oStart < r.day ? std::string("cont.") : clockText(e.startMin));
+  const bool two = h >= 52;
+  text(kT, x + 2, y, tc, two ? h - 2 : h, when, 0);
+  const int tx = x + tc + 6;
+  const std::string tag = tagOf(e.from);
+  const int tagW = tag.empty() ? 0 : tw(kT, tag) + 8;
+  const int room = w - tc - 6 - tagW;
+  if (two) {
+    text(kU, tx, y + 2, room, 30, show(e.title), 0);
+    const std::string sub = eventSub(e, r);
+    if (!sub.empty()) text(kT, tx, y + 32, w - tc - 6, 20, sub, 0);
+  } else {
+    text(kU, tx, y, room, h, show(e.title), 0);
+  }
+  if (!tag.empty()) text(kT, x + w - tagW + 4, y + (two ? 2 : 0), tagW, two ? 30 : h, tag, 2);
+  if (opensDay) {
+    addHit(x, y, w, h, Act::OpenDay, r.day);
+  } else {
+    addHit(x, y, w, h, Act::OpenEvent, evValue(r.idx, r.day));
+  }
+}
+
+inline void drawTaskRow(const Row& r, const int x, const int y, const int w, const int h, const bool withList = false, const bool opensDay = false) {
+  if (r.idx < 0 || static_cast<size_t>(r.idx) >= S.tasks.size()) return;
+  const cal::Task& t = S.tasks[static_cast<size_t>(r.idx)];
+  const int cb = 34;
+  const int cy = y + (h - cb) / 2;
+  checkBox(x + 4, cy, cb, t.done);
+  addHit(x, y, cb + 14, h, Act::ToggleTask, r.idx);
+  const int tx = x + cb + 18;
+  const std::string tag = tagOf(t.from);
+  const int tagW = tag.empty() ? 0 : tw(kT, tag) + 8;
+  const int room = w - (tx - x) - tagW;
+  const bool two = h >= 52;
+  const std::string title = (t.star ? "* " : "") + show(t.title);
+  if (two) {
+    text(kU, tx, y + 2, room, 30, title, 0);
+    const std::string sub = taskSub(t, withList);
+    if (!sub.empty()) text(kT, tx, y + 32, w - (tx - x), 20, sub, 0);
+    if (t.done) gfx_line(tx, y + 17, tx + std::min(room, tw(kU, title)), y + 17, 1);
+  } else {
+    text(kU, tx, y, room, h, title, 0);
+    if (t.done) gfx_line(tx, y + h / 2, tx + std::min(room, tw(kU, title)), y + h / 2, 1);
+  }
+  if (!tag.empty()) text(kT, x + w - tagW + 4, y + (two ? 2 : 0), tagW, two ? 30 : h, tag, 2);
+  if (opensDay) {
+    addHit(x + cb + 14, y, w - cb - 14, h, Act::OpenDay, r.day);
+  } else {
+    addHit(x + cb + 14, y, w - cb - 14, h, Act::OpenTask, r.idx);
+  }
+}
+
+// Draws g_rows from page S.page inside [y0, y1); sets S.pages. Room for the pager is kept when there is more than one page.
+inline void drawRows(const int y0, const int y1, const bool withList = false) {
+  const auto paginate = [&](const int avail, std::vector<size_t>& starts) {
+    starts.clear();
+    starts.push_back(0);
+    int used = 0;
+    for (size_t i = 0; i < g_rows.size(); ++i) {
+      if (used > 0 && used + g_rows[i].h > avail) {
+        if (i > 0 && g_rows[i - 1].kind == 0 && starts.back() < i - 1) {  // a heading never ends a page
+          starts.push_back(i - 1);
+          used = g_rows[i - 1].h;
+        } else {
+          starts.push_back(i);
+          used = 0;
+        }
+      }
+      used += g_rows[i].h;
+    }
+  };
+  std::vector<size_t> starts;
+  int avail = y1 - y0;
+  paginate(avail, starts);
+  if (starts.size() > 1) {
+    avail -= 52;
+    paginate(avail, starts);
+  }
+  S.pages = static_cast<int>(starts.size());
+  S.page = std::clamp(S.page, 0, S.pages - 1);
+  const size_t from = starts[static_cast<size_t>(S.page)];
+  const size_t to = S.page + 1 < S.pages ? starts[static_cast<size_t>(S.page) + 1] : g_rows.size();
+  int y = y0;
+  for (size_t i = from; i < to; ++i) {
+    const Row& r = g_rows[i];
+    if (r.kind == 0) {
+      gfx_fill_rect(S.M, y + 2, S.W - 2 * S.M, r.h - 4, 1);
+      text(kT, S.M + 8, y + 2, S.W - 2 * S.M - 16, r.h - 4, r.label, 0, false);
+    } else if (r.kind == 1) {
+      drawEventRow(r, S.M, y, S.W - 2 * S.M, r.h);
+      if (i + 1 < to && g_rows[i + 1].kind != 0) gfx_line(S.M + 8, y + r.h - 1, S.W - S.M - 8, y + r.h - 1, 1);
+    } else {
+      drawTaskRow(r, S.M, y, S.W - 2 * S.M, r.h, withList);
+      if (i + 1 < to && g_rows[i + 1].kind != 0) gfx_line(S.M + 8, y + r.h - 1, S.W - S.M - 8, y + r.h - 1, 1);
+    }
+    y += r.h;
+  }
+  if (S.pages > 1) pager(y1);
+}
+
+// ---- undo bar and messages -----------------------------------------------------------------
+
+// A bar above `bottom` offering Undo (or showing a message); returns the new bottom edge.
+inline int drawNotice(const int bottom) {
+  if (S.trash.kind != Trash::Kind::None) {
+    const int h = 46;
+    const int y = bottom - h - 4;
+    rbox(S.M, y, S.W - 2 * S.M, h);
+    text(kT, S.M + 10, y, S.W - 2 * S.M - 120, h, "Deleted " + show(S.trash.label), 0);
+    button(S.W - S.M - 100, y + 3, 96, h - 6, "Undo", Act::Undo, 0, true);
+    return y - 4;
+  }
+  if (!S.message.empty()) {
+    const int h = 40;
+    const int y = bottom - h - 4;
+    rbox(S.M, y, S.W - 2 * S.M, h);
+    text(kT, S.M + 10, y, S.W - 2 * S.M - 20, h, S.message, 1);
+    return y - 4;
+  }
+  if (g_loadFailed) {  // nothing is saved over a file that could not be read
+    const int h = 40;
+    const int y = bottom - h - 4;
+    rbox(S.M, y, S.W - 2 * S.M, h);
+    text(kT, S.M + 10, y, S.W - 2 * S.M - 20, h, g_lockedOld ? "Locked by an old Daybook: unlock in the web page" : "Card read failed: nothing is saved", 1);
+    return y - 4;
+  }
+  return bottom;
+}
+
+// ---- the home screens ------------------------------------------------------------------------
+
+// Two rows of buttons: [Today] [List/Month] [+ Event] and [Tasks] [Find] [Settings]; returns the top edge.
+inline int homeBar() {
+  const int gap = 8;
+  const int bw = (S.W - 2 * S.M - 2 * gap) / 3;
+  const int y2 = S.H - S.BH - S.M;
+  const int y1 = y2 - S.BH - gap;
+  button(S.M, y1, bw, S.BH, "Today", Act::Today);
+  button(S.M + bw + gap, y1, bw, S.BH, S.homeList ? "Month" : "List", Act::ToggleHome);
+  button(S.M + 2 * (bw + gap), y1, bw, S.BH, "+ Event", Act::AddEvent);
+  button(S.M, y2, bw, S.BH, "Tasks", Act::OpenTodo);
+  button(S.M + bw + gap, y2, bw, S.BH, "Find", Act::OpenSearch);
+  button(S.M + 2 * (bw + gap), y2, bw, S.BH, "Settings", Act::OpenSettings);
+  return y1;
+}
+
+inline void drawMonth() {
+  const int barTop = homeBar();
+  int y = S.TOP + 6;
+  const int nh = 50;
+  button(S.M, y, 64, nh, "<", Act::PrevMonth);
+  button(S.W - S.M - 64, y, 64, nh, ">", Act::NextMonth);
+  text(kU, S.M + 70, y, S.W - 2 * S.M - 140, nh, std::string(kMonth[S.month - 1]) + " " + std::to_string(S.year), 1);
+  addHit(S.M + 70, y, S.W - 2 * S.M - 140, nh, Act::OpenPicker, 0);
+  y += nh + 4;
+
+  const int wkW = S.weekNums ? 30 : 0;
+  const int cw = (S.W - 2 * S.M - wkW) / 7;
+  const int gx = S.M + wkW + (S.W - 2 * S.M - wkW - cw * 7) / 2;
+  for (int i = 0; i < 7; ++i) text(kT, gx + i * cw, y, cw, 20, kDow[(S.firstDay + i) % 7], 1);
+  y += 22;
+  const int ch = std::clamp((barTop - 270 - y) / 6, 40, 56);
+
+  const cal::Day first = cal::daysFromCivil(S.year, S.month, 1);
+  const int offset = (cal::weekday(first) + 7 - S.firstDay) % 7;
+  const cal::Day start = first - offset;
+  const uint64_t busy = cal::busyDays(S.events, start);
+  uint64_t any = 0, open = 0;
+  cal::taskBusy(S.tasks, start, any, open);
+  for (int i = 0; i < 42; ++i) {
+    const cal::Day day = start + i;
+    const int col = i % 7, row = i / 7;
+    const int x = gx + col * cw, cy = y + row * ch;
+    const cal::Date d = cal::civilFromDays(day);
+    const bool inMonth = d.m == S.month;
+    const bool isToday = S.clockKnown && day == S.today;
+    const bool sel = day == S.selected;
+    if (isToday) rfill(x + 2, cy + 2, cw - 4, ch - 4, true, 6);
+    if (sel) rbox(x + 1, cy + 1, cw - 2, ch - 2, isToday ? 3 : 3, 6);
+    if (sel && isToday) gfx_rounded_rect(x + 5, cy + 5, cw - 10, ch - 10, 4, 1, 0);
+    const bool ink = !isToday;
+    text(inMonth ? kU : kT, x, cy + 2, cw, ch - 16, std::to_string(d.d), 1, ink);
+    const int my = cy + ch - 11;
+    if ((busy >> i) & 1) gfx_fill_rect(x + cw / 2 - 12, my, 12, 6, ink ? 1 : 0);
+    if ((any >> i) & 1) {
+      gfx_circle(x + cw / 2 + 8, my + 3, 4, ink ? 1 : 0);
+      if (!((open >> i) & 1)) gfx_fill_circle(x + cw / 2 + 8, my + 3, 2, ink ? 1 : 0);
+    }
+    addHit(x, cy, cw, ch, Act::PickDay, day);
+  }
+  if (S.weekNums) {
+    for (int r = 0; r < 6; ++r) {
+      const cal::Day thu = start + r * 7 + ((4 - S.firstDay + 7) % 7);
+      text(kT, S.M, y + r * ch, wkW - 2, ch, std::to_string(cal::isoWeek(thu)), 1);
+    }
+  }
+  y += ch * 6 + 6;
+
+  // The picked day, below the grid.
+  int bottom = drawNotice(barTop - 4);
+  gfx_line(S.M, y, S.W - S.M, y, 2);
+  const int hh = 38;
+  g_rows.clear();
+  addDayRows(S.selected, false, g_rows, 46);
+  const std::string head = (S.clockKnown && S.selected == S.today ? "Today - " : "") + niceDay(S.selected) + " - " +
+                           std::to_string(g_rows.size()) + (g_rows.size() == 1 ? " item" : " items");
+  text(kU, S.M + 4, y + 2, S.W - 2 * S.M - 8, hh, head, 0);
+  addHit(S.M, y, S.W - 2 * S.M, hh, Act::OpenDay, S.selected);
+  y += hh + 2;
+  gfx_line(S.M, y, S.W - S.M, y, 2);  // a line between the date row and what is planned
+  y += 4;
+  addHit(S.M, y - 4, S.W - 2 * S.M, bottom - y + 4, Act::OpenDay, S.selected);  // anywhere in this area opens the day (rows added later win)
+  if (g_rows.empty()) {
+    text(kT, S.M + 4, y, S.W - 2 * S.M - 8, 36, "Nothing planned. Tap + Event.", 0);
+    return;
+  }
+  int shown = 0;
+  const int room = bottom - y;
+  int used = 0;
+  while (static_cast<size_t>(shown) < g_rows.size() && used + 46 <= room) {
+    used += 46;
+    ++shown;
+  }
+  if (static_cast<size_t>(shown) < g_rows.size() && shown > 0) --shown;  // keep room for "+N more"
+  for (int i = 0; i < shown; ++i) {
+    const Row& r = g_rows[static_cast<size_t>(i)];
+    if (r.kind == 1) {
+      drawEventRow(r, S.M, y, S.W - 2 * S.M, 46, true);  // a tap opens the whole day
+    } else {
+      drawTaskRow(r, S.M, y, S.W - 2 * S.M, 46, false, true);
+    }
+    y += 46;
+  }
+  if (static_cast<size_t>(shown) < g_rows.size()) {
+    const int more = static_cast<int>(g_rows.size()) - shown;
+    text(kT, S.M + 4, y, S.W - 2 * S.M - 8, 40, "+" + std::to_string(more) + " more   (tap to open the day)", 0);
+    addHit(S.M, y, S.W - 2 * S.M, 40, Act::OpenDay, S.selected);
+  }
+}
+
+// What is coming: overdue tasks, then the next 60 days.
+inline void drawList() {
+  const int barTop = homeBar();
+  const int nh = 46;
+  text(kU, S.M + 4, S.TOP + 6, S.W - 2 * S.M - 130, nh, "Upcoming", 0);
+  text(kT, S.W - S.M - 126, S.TOP + 6, 126, nh, niceDay(S.today), 2);
+  g_rows.clear();
+  std::vector<size_t> over;
+  cal::overdueTasks(S.tasks, S.today, over);
+  if (!over.empty()) {
+    Row h;
+    h.kind = 0;
+    h.h = kHeadH;
+    h.label = "Overdue";
+    g_rows.push_back(h);
+    for (const size_t i : over) {
+      Row r;
+      r.kind = 2;
+      r.idx = static_cast<int>(i);
+      r.day = S.today;
+      r.h = kRowH;
+      g_rows.push_back(r);
+    }
+  }
+  for (int d = 0; d < 60 && g_rows.size() < 160; ++d) addDayRows(S.today + d, true, g_rows);
+  const int bottom = drawNotice(barTop - 4);
+  if (g_rows.empty()) {
+    text(kT, S.M + 4, S.TOP + 70, S.W - 2 * S.M - 8, 40, "Nothing coming up.", 0);
+    S.pages = 1;
+    return;
+  }
+  drawRows(S.TOP + 6 + nh + 4, bottom);
+}
+
+inline void drawDay() {
+  int y = header(niceDay(S.selected));
+  const int nh = 46;
+  button(S.M, y, 64, nh, "<", Act::DayStep, -1);
+  button(S.W - S.M - 64, y, 64, nh, ">", Act::DayStep, 1);
+  text(kU, S.M + 70, y, S.W - 2 * S.M - 140, nh, kDowLong[cal::weekday(S.selected)], 1);
+  y += nh + 6;
+  const char* labels[2] = {"+ Event", "+ Task"};
+  const Act acts[2] = {Act::AddEvent, Act::AddDayTask};
+  const int barTop = bottomBar(2, labels, acts);
+  const int bottom = drawNotice(barTop - 6);
+  g_rows.clear();
+  addDayRows(S.selected, false, g_rows);
+  if (g_rows.empty()) {
+    text(kT, S.M + 4, y, S.W - 2 * S.M - 8, 40, "Nothing planned this day.", 0);
+    S.pages = 1;
+    return;
+  }
+  drawRows(y, bottom);
+}
+
+// ---- an event ------------------------------------------------------------------------------------
+
+inline std::string whenText(const cal::Event& e, const cal::Day day) {
+  const cal::Day dur = e.end - e.start;
+  const cal::Day s = day, f = day + dur;
+  std::string t = niceDay(s);
+  if (e.allDay) {
+    if (dur > 0) t += "  -  " + niceDay(f);
+    return t + "   all day";
+  }
+  if (dur == 0) {
+    t += "   " + clockText(e.startMin);
+    if (e.endMin > e.startMin) t += " - " + clockText(e.endMin);
+    return t;
+  }
+  t += " " + clockText(e.startMin) + "  -  " + niceDay(f);
+  if (e.endMin > 0) t += " " + clockText(e.endMin);
+  return t;
+}
+
+// "Label  value" lines for the preview screens; returns the new y.
+inline int infoLine(int y, const char* label, const std::string& value, const int maxLines = 2, const int font = kU) {
+  if (value.empty()) return y;
+  const int lw = 84;
+  text(kT, S.M, y + 4, lw, 24, label, 0);
+  const std::vector<std::string> lines = wrap(font, value, S.W - 2 * S.M - lw, static_cast<size_t>(maxLines));
+  const int lh = font == kU ? 34 : 22;
+  int ly = y;
+  for (const std::string& l : lines) {
+    text(font, S.M + lw, ly, S.W - 2 * S.M - lw, lh, l, 0);
+    ly += lh;
+  }
+  return std::max(ly, y + 32) + 8;
+}
+
+inline void drawDetail() {
+  if (S.detailIndex < 0 || static_cast<size_t>(S.detailIndex) >= S.events.size()) {
+    header("Event");
+    return;
+  }
+  const cal::Event& e = S.events[static_cast<size_t>(S.detailIndex)];
+  int y = header("Event");
+  const std::vector<std::string> title = wrap(kU, show(e.title), S.W - 2 * S.M, 3);
+  for (const std::string& l : title) {
+    text(kU, S.M, y, S.W - 2 * S.M, 36, l, 0);
+    y += 36;
+  }
+  if (!e.from.empty()) {
+    text(kT, S.M, y, S.W - 2 * S.M, 26, "Shared by " + tagOf(e.from), 0);
+    y += 28;
+  }
+  y += 8;
+  hline(y);
+  y += 10;
+  y = infoLine(y, "WHEN", whenText(e, S.detailDay), 3);
+  std::string rep;
+  if (e.repeat != cal::Repeat::None) {
+    rep = repeatLabel(e.repeat, e.every, e.dates.size());
+    if (e.hasUntil) rep += ", until " + niceDay(e.until);
+  }
+  y = infoLine(y, "REPEAT", rep, 2);
+  y = infoLine(y, "PLACE", show(e.location), 2);
+  y = infoLine(y, "NOTE", show(e.note), 7, kT);
+
+  const bool repeating = e.repeat != cal::Repeat::None;
+  const int gap = 8;
+  const int y2 = S.H - S.BH - S.M;
+  const int y1 = y2 - S.BH - gap;
+  if (S.confirmDelete) {
+    if (repeating) {
+      const int bw = (S.W - 2 * S.M - gap) / 2;
+      text(kU, S.M, y1 - 50, S.W - 2 * S.M, 40, "Delete which?", 1);
+      button(S.M, y1, bw, S.BH, "All of it", Act::DeleteAll);
+      button(S.M + bw + gap, y1, bw, S.BH, "This + future", Act::DeleteFuture);
+      button(S.M, y2, S.W - 2 * S.M, S.BH, "Cancel", Act::CancelDelete);
+    } else {
+      const int bw = (S.W - 2 * S.M - gap) / 2;
+      text(kU, S.M, y2 - 50, S.W - 2 * S.M, 40, "Delete this event?", 1);
+      button(S.M, y2, bw, S.BH, "Delete", Act::DeleteAll, 0, true);
+      button(S.M + bw + gap, y2, bw, S.BH, "Cancel", Act::CancelDelete);
+    }
+    return;
+  }
+  const int bw = (S.W - 2 * S.M - 2 * gap) / 3;
+  button(S.M, y1, bw, S.BH, "Edit", Act::Edit);
+  button(S.M + bw + gap, y1, bw, S.BH, "Copy", Act::Copy, S.detailIndex);
+  button(S.M + 2 * (bw + gap), y1, bw, S.BH, "Send", Act::Send);
+  button(S.M, y2, S.W - 2 * S.M, S.BH, "Delete", Act::Delete);
+  if (!S.message.empty()) text(kT, S.M, y1 - 34, S.W - 2 * S.M, 28, S.message, 1);
+}
+
+// ---- tasks ----------------------------------------------------------------------------------------
+
+inline void drawTaskDetail() {
+  if (S.taskShown < 0 || static_cast<size_t>(S.taskShown) >= S.tasks.size()) {
+    header("Task");
+    return;
+  }
+  const cal::Task& t = S.tasks[static_cast<size_t>(S.taskShown)];
+  int y = header("Task");
+  const std::vector<std::string> title = wrap(kU, (t.star ? "* " : "") + show(t.title), S.W - 2 * S.M, 3);
+  for (const std::string& l : title) {
+    text(kU, S.M, y, S.W - 2 * S.M, 36, l, 0);
+    y += 36;
+  }
+  if (!t.from.empty()) {
+    text(kT, S.M, y, S.W - 2 * S.M, 26, "Shared by " + tagOf(t.from), 0);
+    y += 28;
+  }
+  y += 8;
+  hline(y);
+  y += 10;
+  std::string due = t.hasDue ? niceDay(t.due) : std::string("no due date");
+  if (cal::isOverdue(t, S.today)) due += "   (overdue)";
+  y = infoLine(y, "DUE", due, 2);
+  y = infoLine(y, "LIST", show(listName(t.list)), 1);
+  y = infoLine(y, "STATUS",
+               t.done ? "done " + niceDay(t.doneOn, false) + (t.doneMin >= 0 ? " " + clockText(t.doneMin) : std::string())
+                      : std::string("open"),
+               1);
+  y = infoLine(y, "REPEAT", t.repeat == cal::Repeat::None ? std::string() : repeatLabel(t.repeat, t.every, t.dates.size()), 2);
+  y = infoLine(y, "NOTE", show(t.note), 7, kT);
+
+  const int gap = 8;
+  const int y2 = S.H - S.BH - S.M;
+  const int y1 = y2 - S.BH - gap;
+  if (S.confirmDelete) {
+    const int bw = (S.W - 2 * S.M - gap) / 2;
+    text(kU, S.M, y2 - 50, S.W - 2 * S.M, 40, t.repeat == cal::Repeat::None ? "Delete this task?" : "Delete it and its repeats?", 1);
+    button(S.M, y2, bw, S.BH, "Delete", Act::DeleteAll, 0, true);
+    button(S.M + bw + gap, y2, bw, S.BH, "Cancel", Act::CancelDelete);
+    return;
+  }
+  const bool rep = t.repeat != cal::Repeat::None;
+  const int n = rep ? 4 : 3;
+  const int bw = (S.W - 2 * S.M - (n - 1) * gap) / n;
+  int x = S.M;
+  button(x, y1, bw, S.BH, t.done ? "Reopen" : "Done", Act::ToggleTask, S.taskShown);
+  x += bw + gap;
+  button(x, y1, bw, S.BH, "Edit", Act::Edit);
+  x += bw + gap;
+  button(x, y1, bw, S.BH, "Copy", Act::Copy, S.taskShown);
+  x += bw + gap;
+  if (rep) button(x, y1, bw, S.BH, "Stop repeat", Act::StopRepeat);
+  const int sw = (S.W - 2 * S.M - gap) / 2;
+  button(S.M, y2, sw, S.BH, "Delete", Act::Delete);
+  button(S.M + sw + gap, y2, sw, S.BH, "Send", Act::Send);
+  if (!S.message.empty()) text(kT, S.M, y1 - 34, S.W - 2 * S.M, 28, S.message, 1);
+}
+
+inline void drawTodo() {
+  clampList();
+  if (S.lists.empty()) {
+    header("Tasks");
+    return;
+  }
+  const cal::TaskList& list = S.lists[S.curList];
+  const size_t open = openCount(list.id);
+  header(show(list.name), std::to_string(open) + " open");
+  addHit(76, 0, S.W - 76, S.TOP + S.HH, Act::OpenLists, 0, true);
+  const char* labels[2] = {"Lists", "+ Task"};
+  const Act acts[2] = {Act::OpenLists, Act::AddTask};
+  const int barTop = bottomBar(2, labels, acts);
+  const int bottom = drawNotice(barTop - 6);
+  g_rows.clear();
+  std::vector<size_t> ix;
+  cal::tasksOfList(S.tasks, list.id, ix);
+  for (const size_t i : ix) {
+    Row r;
+    r.kind = 2;
+    r.idx = static_cast<int>(i);
+    r.day = S.today;
+    r.h = kRowH;
+    g_rows.push_back(r);
+  }
+  if (g_rows.empty()) {
+    text(kT, S.M + 4, S.TOP + S.HH + 12, S.W - 2 * S.M - 8, 40, "No tasks here. Tap + Task.", 0);
+    S.pages = 1;
+    return;
+  }
+  drawRows(S.TOP + S.HH + 6, bottom);
+}
+
+inline void drawLists() {
+  int y = header("Lists");
+  const char* labels[1] = {"+ New list"};
+  const Act acts[1] = {Act::NewList};
+  const int barTop = bottomBar(1, labels, acts);
+  const int bottom = drawNotice(barTop - 6);
+  const int rh = 64;
+  const int perPage = std::max(1, (bottom - y - (S.lists.size() > static_cast<size_t>((bottom - y) / rh) ? 52 : 0)) / rh);
+  S.pages = std::max(1, static_cast<int>((S.lists.size() + static_cast<size_t>(perPage) - 1) / static_cast<size_t>(perPage)));
+  S.page = std::clamp(S.page, 0, S.pages - 1);
+  for (size_t i = static_cast<size_t>(S.page * perPage); i < S.lists.size() && static_cast<int>(i) < (S.page + 1) * perPage; ++i) {
+    const cal::TaskList& l = S.lists[i];
+    rbox(S.M, y, S.W - 2 * S.M, rh - 6, 2);
+    if (i == S.curList) rfill(S.M, y, 10, rh - 6, true, 3);
+    text(kU, S.M + 22, y, S.W - 2 * S.M - 190, rh - 6, show(l.name), 0);
+    text(kT, S.W - S.M - 168, y, 80, rh - 6, std::to_string(openCount(l.id)) + " open", 2);
+    addHit(S.M, y, S.W - 2 * S.M - 92, rh - 6, Act::SelectList, static_cast<int32_t>(i));
+    button(S.W - S.M - 84, y + 6, 78, rh - 18, "Edit", Act::EditList, static_cast<int32_t>(i));
+    y += rh;
+  }
+  if (S.pages > 1) pager(bottom);
+}
+
+inline void drawSearch() {
+  header("Find");
+  const int y = S.TOP + S.HH + 8;
+  rbox(S.M, y, S.W - 2 * S.M - 100, 48);
+  text(kU, S.M + 10, y, S.W - 2 * S.M - 120, 48, S.search.empty() ? std::string("type a word") : S.search, 0);
+  addHit(S.M, y, S.W - 2 * S.M - 100, 48, Act::FindAgain, 0, true);
+  button(S.W - S.M - 92, y, 92, 48, "Find", Act::FindAgain);
+  g_rows.clear();
+  if (!S.search.empty()) {
+    const std::string key = cal::searchKey(S.search);
+    for (size_t i = 0; i < S.events.size(); ++i) {
+      if (!cal::matchesQuery(S.events[i], key)) continue;
+      Row r;
+      r.kind = 1;
+      r.idx = static_cast<int>(i);
+      r.day = S.events[i].start;
+      r.oStart = S.events[i].start;
+      r.oEnd = S.events[i].end;
+      r.h = kRowH;
+      g_rows.push_back(r);
+    }
+    for (size_t i = 0; i < S.tasks.size(); ++i) {
+      if (!cal::matchesQuery(S.tasks[i], key)) continue;
+      Row r;
+      r.kind = 2;
+      r.idx = static_cast<int>(i);
+      r.day = S.today;
+      r.h = kRowH;
+      g_rows.push_back(r);
+    }
+  }
+  if (g_rows.empty()) {
+    text(kT, S.M + 4, y + 62, S.W - 2 * S.M - 8, 40, S.search.empty() ? "Tap the box to search events and tasks." : "Nothing found.", 0);
+    S.pages = 1;
+    return;
+  }
+  drawRows(y + 56, S.H - S.M, true);
+}
+
+inline void drawSettings() {
+  int y = header("Settings");
+  if (S.confirmRestore) {
+    const int w = S.W - 2 * S.M;
+    text(kU, S.M, y + 30, w, 44, "Restore the backup?", 1);
+    text(kT, S.M, y + 90, w, 30, "Backup of " + S.bakWhen, 1);
+    text(kT, S.M, y + 124, w, 30, std::to_string(S.bakEv) + " events, " + std::to_string(S.bakTk) + " tasks, " + std::to_string(S.bakLs) + " lists", 1);
+    text(kT, S.M, y + 176, w, 30, "Now: " + std::to_string(S.events.size()) + " events, " + std::to_string(S.tasks.size()) + " tasks", 1);
+    text(kT, S.M, y + 210, w, 30, "Replaces everything you have now.", 1);
+    const int gap = 8;
+    const int bw = (w - gap) / 2;
+    button(S.M, y + 270, bw, S.BH, "Restore", Act::RestoreYes, 0, true);
+    button(S.M + bw + gap, y + 270, bw, S.BH, "Cancel", Act::RestoreNo);
+    return;
+  }
+  const int rh = 58;
+  const auto row = [&](const char* label, const std::string& value, const Act act, const bool check, const bool checked) {
+    rbox(S.M, y, S.W - 2 * S.M, rh - 8, 2);
+    text(kU, S.M + 12, y, S.W - 2 * S.M - 90, rh - 8, label, 0);
+    if (check) {
+      checkBox(S.W - S.M - 50, y + (rh - 8 - 34) / 2, 34, checked);
+    } else {
+      text(kT, S.W - S.M - 160, y, 150, rh - 8, value, 2);
+    }
+    addHit(S.M, y, S.W - 2 * S.M, rh - 8, act, 0);
+    y += rh;
+  };
+  row("Week starts on", S.firstDay == 1 ? "Monday" : (S.firstDay == 0 ? "Sunday" : "Saturday"), Act::SetFirstDay, false, false);
+  row("Week numbers", "", Act::ToggleWeeks, true, S.weekNums);
+  row("12-hour clock", "", Act::ToggleClock, true, S.clock12);
+  row("Sleep agenda", "", Act::ToggleAgenda, true, S.agenda);
+  if (S.agenda) row("  Agenda size", S.agendaSize == 0 ? "Small" : (S.agendaSize == 1 ? "Normal" : "Large"), Act::AgendaSize, false, false);
+  if (S.agenda) row("  ...with tomorrow", "", Act::ToggleTomorrow, true, S.tomorrow);
+  row("Your name tag", S.nick.empty() ? std::string("not set") : "@" + S.nick, Act::EditNick, false, false);
+  row("Receive from nearby", "", Act::Receive, false, false);
+  row("Backup now", S.bakWhen.empty() ? std::string("none yet") : S.bakWhen.substr(0, 10), Act::Backup, false, false);
+  row("Restore backup", "", Act::Restore, false, false);
+  y += 6;
+  text(kT, S.M, y, S.W - 2 * S.M, 24, "Edit in a browser: install the Daybook web plugin.", 0);
+  if (!S.message.empty()) text(kT, S.M, y + 28, S.W - 2 * S.M, 24, S.message, 0);
+  text(kT, S.M, y + 56, S.W - 2 * S.M, 24, std::string("Daybook ") + kVersion, 0);
+}
+
+}  // namespace app

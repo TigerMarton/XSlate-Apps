@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-18T02:45:12Z",
+  "updated_at": "2026-12-18T19:04:02Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -617,27 +617,27 @@
       "name": "Daybook",
       "category": "app",
       "subcategory": "",
-      "version": "1.0.1",
+      "version": "2.3.1",
       "abi": 1,
       "min_firmware": "2.0.0",
-      "author": "TigerMarton & XSlate Team",
-      "summary": "Calendar (Year, Month, Week, Agenda), To-Do lists, and Google/iCloud .ics calendar sync with optional Web UI companion plugin.",
+      "author": "TigerMarton",
+      "summary": "Calendar (month, upcoming, day), events and to-do lists with repeats, send and receive over nearby, backup and restore, sleep agenda. Web companion plugin edits everything from a browser.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [
         "storage",
-        "network"
+        "nearby"
       ],
-      "size_bytes": 19812,
-      "sha256": "c69eafed898401ab3ffd48ebdbfbb938a967c977a4eb7caf431077f654fb63ac",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/daybook-1.0.1.xapp",
+      "size_bytes": 90687,
+      "sha256": "e0d6b547a001c73f61a2375fb80c130063dfe8dbd2609b27ee933dfe056dd86f",
+      "download_url": "https://raw.githubusercontent.com/TigerMarton/XSlate-Apps/main/dist/daybook-2.3.1.xapp",
       "icon_b64": "AAAAAAAAAAAAcA4AAHAOAABwDgAf///4H///+B////gf///4H///+B////gf///4GAAAGBgAABgYAAAYGc5zmBnOc5gYAAAYGAAAGBnOc5gZznOYGAAAGBgAABgZznOYGc5zmBgAABgYAAAYGAAAGB////gf///4AAAAAAAAAAA=",
       "recommended_plugins": [
         {
           "id": "daybook-web",
-          "reason": "Add events, tasks, and paste Google/iCloud .ics calendar URLs from your phone or PC browser."
+          "reason": "Add and edit events and tasks, back up and restore, from your phone or PC browser."
         }
       ]
     },
@@ -668,19 +668,19 @@
       "name": "Daybook Web UI",
       "category": "plugin",
       "subcategory": "",
-      "version": "1.0.0",
+      "version": "2.3.0",
       "abi": 1,
       "min_firmware": "2.2.0",
-      "author": "TigerMarton & XSlate Team",
-      "summary": "Browser companion for Daybook: paste Google/iCloud .ics feed URLs, add events & tasks, and import .ics files from your phone or PC.",
+      "author": "TigerMarton",
+      "summary": "Browser companion for Daybook 2: month, list and task views, repeats, undo, .ics backup and restore, and a sleep-screen picture with the agenda baked in.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [],
-      "size_bytes": 3497,
-      "sha256": "d99fff373c2347f7d778d74c4c133cba2e956d787af9344f6ccffdbb01fd0dd1",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/daybook-web-1.0.0.xapp",
+      "size_bytes": 24941,
+      "sha256": "75e88074bd45ca55216a84d3e4e398b27fece93835ada4234b14a03895668700",
+      "download_url": "https://raw.githubusercontent.com/TigerMarton/XSlate-Apps/main/dist/daybook-web-2.3.0.xapp",
       "icon_b64": ""
     }
   ]
