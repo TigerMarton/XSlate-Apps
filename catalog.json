@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-18T19:24:03Z",
+  "updated_at": "2026-12-19T09:19:15Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -620,7 +620,7 @@
       "version": "2.3.2",
       "abi": 1,
       "min_firmware": "2.0.0",
-      "author": "TigerMarton",
+      "author": "TigerMarton & XSlate Team",
       "summary": "Calendar (month, upcoming, day), events and to-do lists with repeats, send and receive over nearby, backup and restore, sleep agenda. Web companion plugin edits everything from a browser.",
       "controls": [
         "touch",
@@ -630,9 +630,9 @@
         "storage",
         "nearby"
       ],
-      "size_bytes": 91066,
-      "sha256": "74e8e4c54346a1b8608e75dbb9fe4f0baf1a59dc3ed58fbf39d5b79aa9035666",
-      "download_url": "https://raw.githubusercontent.com/TigerMarton/XSlate-Apps/main/dist/daybook-2.3.2.xapp",
+      "size_bytes": 91077,
+      "sha256": "182cb65103ed8d838d0e3b129f4f62a4e5b0f22bb6baa951f9017735948135ff",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/daybook-2.3.2.xapp",
       "icon_b64": "AAAAAAAAAAAAcA4AAHAOAABwDgAf///4H///+B////gf///4H///+B////gf///4GAAAGBgAABgYAAAYGc5zmBnOc5gYAAAYGAAAGBnOc5gZznOYGAAAGBgAABgZznOYGc5zmBgAABgYAAAYGAAAGB////gf///4AAAAAAAAAAA=",
       "recommended_plugins": [
         {
@@ -671,16 +671,16 @@
       "version": "2.3.0",
       "abi": 1,
       "min_firmware": "2.2.0",
-      "author": "TigerMarton",
+      "author": "TigerMarton & XSlate Team",
       "summary": "Browser companion for Daybook 2: month, list and task views, repeats, undo, .ics backup and restore, and a sleep-screen picture with the agenda baked in.",
       "controls": [
         "touch",
         "buttons"
       ],
       "permissions": [],
-      "size_bytes": 24941,
-      "sha256": "75e88074bd45ca55216a84d3e4e398b27fece93835ada4234b14a03895668700",
-      "download_url": "https://raw.githubusercontent.com/TigerMarton/XSlate-Apps/main/dist/daybook-web-2.3.0.xapp",
+      "size_bytes": 24953,
+      "sha256": "2abe6e18f4bfbf0011c6ed3c2e23eaf4cab54abe6a583b48b5896c326af4eebb",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/daybook-web-2.3.0.xapp",
       "icon_b64": ""
     }
   ]

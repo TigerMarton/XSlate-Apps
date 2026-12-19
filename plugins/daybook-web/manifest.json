@@ -6,7 +6,7 @@
   "category": "plugin",
   "mount": "settings",
   "description": "Browser companion for Daybook 2: month, list and task views, repeats, undo, .ics backup and restore, and a sleep-screen picture with the agenda baked in.",
-  "author": "TigerMarton",
+  "author": "TigerMarton & XSlate Team",
   "entry": "plugin.js",
   "min_api": 1
 }
