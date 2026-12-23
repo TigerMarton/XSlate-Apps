@@ -1,16 +1,22 @@
 {
   "id": "wordle",
   "name": "WORDLE",
-  "version": "2.0.2",
+  "version": "2.1.6",
   "category": "game",
   "subcategory": "word",
   "abi": 1,
   "min_firmware": "2.1.0",
   "author": "XSlate",
-  "description": "Full Wordle with Today's NYT puzzle, Archive browser, Random play, online wordlist & NYT sync, Stats histogram, and Rules.",
-  "controls": ["touch", "buttons"],
+  "description": "Wordle with the original screens, archive calendar, download on GET PUZZLES (join Wi-Fi from the XSlate Store first), and EXPLAIN: each answer's meaning is saved on the card for offline reading.",
+  "controls": [
+    "touch",
+    "buttons"
+  ],
   "memory_kb": 512,
-  "permissions": ["storage", "network"],
+  "permissions": [
+    "storage",
+    "network"
+  ],
   "entry": "app.wasm",
   "icon": "icon32.bin"
 }
