@@ -667,6 +667,9 @@ inline void drawSettings() {
   row("Sleep agenda", "", Act::ToggleAgenda, true, S.agenda);
   if (S.agenda) row("  Agenda size", S.agendaSize == 0 ? "Small" : (S.agendaSize == 1 ? "Normal" : (S.agendaSize == 3 ? "Max" : "Large")), Act::AgendaSize, false, false);
   if (S.agenda) row("  ...with tomorrow", "", Act::ToggleTomorrow, true, S.tomorrow);
+  if (S.agenda) row("  Extended card", "", Act::AgendaExt, true, S.agendaExt);
+  if (S.agenda && S.agendaExt) row("    Text size", S.agendaFont == 0 ? "Small" : (S.agendaFont == 1 ? "Medium" : "Large"), Act::AgendaFont, false, false);
+  if (S.agenda && S.agendaExt) row("    Position", S.agendaTop ? "Top" : "Bottom", Act::AgendaPos, false, false);
   row("Your name tag", S.nick.empty() ? std::string("not set") : "@" + S.nick, Act::EditNick, false, false);
   row("Receive from nearby", "", Act::Receive, false, false);
   row("Backup now", S.bakWhen.empty() ? std::string("none yet") : S.bakWhen.substr(0, 10), Act::Backup, false, false);

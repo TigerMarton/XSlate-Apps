@@ -804,6 +804,10 @@ Settings parseSettings(const std::string& text) {
   s.tomorrow = settingNumber(text, "tomorrow", 1) != 0;
   s.agendaBottom = settingNumber(text, "bottom", 0) == 1;
   s.clock12 = settingNumber(text, "clock12", 0) == 1;
+  s.agendaExt = settingNumber(text, "ext", 0) == 1;
+  const int font = settingNumber(text, "font", 0);
+  s.agendaFont = font == 1 ? 1 : (font == 2 ? 2 : 0);
+  s.agendaTop = settingNumber(text, "top", 0) == 1;
   const size_t at = text.find("nick=");
   if (at != std::string::npos && (at == 0 || text[at - 1] == '\n')) {
     const size_t end = text.find('\n', at);
@@ -817,12 +821,13 @@ Settings parseSettings(const std::string& text) {
 }
 
 std::string serializeSettings(const Settings& s) {
-  char buf[200];
+  char buf[256];
   std::snprintf(buf, sizeof buf,
                 "first=%d\nweeks=%d\nlist=%d\ngrid=%d\nagenda=%d\nsize=%"
-                "d\ntomorrow=%d\nbottom=%d\nclock12=%d\n",
+                "d\ntomorrow=%d\nbottom=%d\nclock12=%d\next=%d\nfont=%d\ntop=%d\n",
                 s.firstDay, s.weekNumbers ? 1 : 0, s.listHome ? 1 : 0, s.weekHome ? 1 : 0, s.agenda ? 1 : 0,
-                s.agendaSize, s.tomorrow ? 1 : 0, s.agendaBottom ? 1 : 0, s.clock12 ? 1 : 0);
+                s.agendaSize, s.tomorrow ? 1 : 0, s.agendaBottom ? 1 : 0, s.clock12 ? 1 : 0, s.agendaExt ? 1 : 0,
+                s.agendaFont, s.agendaTop ? 1 : 0);
   std::string out = buf;
   if (!s.nick.empty()) {
     std::string nick = s.nick;

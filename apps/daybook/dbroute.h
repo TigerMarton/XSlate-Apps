@@ -694,6 +694,21 @@ inline void route(const Act act, const int32_t value) {
       saveSettings();
       pushSleepAgenda();
       break;
+    case Act::AgendaExt:
+      S.agendaExt = !S.agendaExt;
+      saveSettings();
+      pushSleepAgenda();
+      break;
+    case Act::AgendaFont:
+      S.agendaFont = (S.agendaFont + 1) % 3;
+      saveSettings();
+      pushSleepAgenda();
+      break;
+    case Act::AgendaPos:
+      S.agendaTop = !S.agendaTop;
+      saveSettings();
+      pushSleepAgenda();
+      break;
     case Act::ToggleTomorrow:
       S.tomorrow = !S.tomorrow;
       saveSettings();

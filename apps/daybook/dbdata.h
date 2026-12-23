@@ -67,6 +67,9 @@ inline std::string settingsText() {
   s.tomorrow = S.tomorrow;
   s.nick = S.nick;
   s.clock12 = S.clock12;
+  s.agendaExt = S.agendaExt;
+  s.agendaFont = S.agendaFont;
+  s.agendaTop = S.agendaTop;
   return cal::serializeSettings(s);
 }
 
@@ -113,6 +116,9 @@ inline void loadAll() {
     S.tomorrow = s.tomorrow;
     S.nick = s.nick;
     S.clock12 = s.clock12;
+    S.agendaExt = s.agendaExt;
+    S.agendaFont = s.agendaFont;
+    S.agendaTop = s.agendaTop;
   }
   S.curList = 0;  // the Tasks button always starts on the first list
 }
@@ -162,12 +168,49 @@ inline std::string agendaText() {
   return out;
 }
 
+// The extended card, for firmware with the sleep-card style line (docs/sleep-agenda.md in the XSlate firmware): the
+// "@sleep" line sets the text size and the edge, markers draw a rule and small tomorrow lines, and the card may be up to
+// 24 lines. Agenda size (lines): Small = the counts, Normal = 5, Large = 10, Max = 18, tomorrow's block included.
+// A stock firmware would show the "@sleep" line as text, so this is a setting that is off by default.
+inline std::string agendaTextExt() {
+  const cal::Agenda a = cal::buildAgenda(S.events, S.tasks, S.today, S.nowMin, S.clock12);
+  static const char* const kFont[] = {"small", "medium", "large"};
+  std::string out = std::string("@sleep size=") + kFont[std::clamp(S.agendaFont, 0, 2)] + (S.agendaTop ? " pos=top" : " pos=bottom") + "\n";
+  const cal::Date d = cal::civilFromDays(S.today);
+  out += std::string(kDow[cal::weekday(S.today)]) + " " + std::to_string(d.d) + " " + kMon[d.m - 1] + " - as of " + clockText(S.nowMin) + "\n";
+  cal::AgendaMetrics m;
+  m.item = m.strong = m.summary = m.more = m.tomHead = m.tomItem = m.rule = 1;
+  m.avail = S.agendaSize == 1 ? 5 : (S.agendaSize == 3 ? 18 : 10);
+  cal::AgendaOptions o;
+  o.size = S.agendaSize == 0 ? cal::AgendaSize::Small : cal::AgendaSize::Normal;
+  o.tomorrow = S.tomorrow;
+  size_t rows = 0;
+  for (const cal::AgendaLine& l : cal::layoutAgenda(a, m, "Tomorrow", o)) {
+    std::string ln;
+    switch (l.style) {
+      case cal::AgendaStyle::Rule: ln = "---"; break;
+      case cal::AgendaStyle::Strong: ln = "# " + l.text; break;
+      case cal::AgendaStyle::Task: ln = "[ ] " + l.text; break;
+      case cal::AgendaStyle::TomHead: ln = "~ " + l.text; break;
+      case cal::AgendaStyle::TomTask: ln = "~ [ ] " + l.text; break;
+      case cal::AgendaStyle::TomEvent: ln = "~ " + l.text; break;
+      case cal::AgendaStyle::More: ln = "~ " + l.text; break;
+      default: ln = l.text; break;
+    }
+    if (rows >= 22 || out.size() + ln.size() + 1 > 1400) break;
+    out += ln + "\n";
+    ++rows;
+  }
+  if (rows == 0) out += "Nothing today\n";
+  return out;
+}
+
 // Writes the card to the sleep screen's file, but only when it has changed. Called after every change and every
 // half minute, so what the sleep screen says is never older than that.
 inline std::string g_agendaSent;
 inline bool g_agendaSentOk = false;
 inline void pushSleepAgenda() {
-  const std::string text = (!S.agenda || !S.clockKnown) ? std::string() : agendaText();
+  const std::string text = (!S.agenda || !S.clockKnown) ? std::string() : (S.agendaExt ? agendaTextExt() : agendaText());
   if (g_agendaSentOk && text == g_agendaSent) return;
   g_agendaSentOk = sys_set_sleep_agenda(text.c_str()) != 0;
   g_agendaSent = text;

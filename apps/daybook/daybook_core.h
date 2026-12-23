@@ -286,6 +286,9 @@ struct Settings {
   int agendaSize = 2;     // 0 Small, 1 Normal, 2 Large
   bool tomorrow = true;   // with tomorrow under today
   bool agendaBottom = false;
+  bool agendaExt = false;  // extended sleep card (firmware with the @sleep style line); off = the stock 6-line card
+  int agendaFont = 0;      // extended card text: 0 small, 1 medium, 2 large
+  bool agendaTop = false;  // extended card at the top of the screen instead of the bottom
   std::string nick;  // this reader's name tag, sent with what it shares (up to kMaxFrom)
   bool clock12 = false;  // 12-hour clock (AM/PM) instead of 24-hour
 };

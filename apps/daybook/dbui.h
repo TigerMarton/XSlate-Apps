@@ -25,7 +25,7 @@ struct Trash {
 struct Nearby;  // dblink.h
 
 // Shown in Settings. Keep equal to "version" in manifest.json (run_all.sh checks).
-constexpr const char* kVersion = "2.3.2";
+constexpr const char* kVersion = "2.4.1";
 
 struct St {
   int W = 480, H = 800;
@@ -54,6 +54,8 @@ struct St {
   // settings
   int firstDay = 1;
   bool weekNums = true, clock12 = false, agenda = false, tomorrow = true;
+  bool agendaExt = false, agendaTop = false;  // extended sleep card (needs the firmware's @sleep style), at the top
+  int agendaFont = 0;                         // extended card text size: 0 small, 1 medium, 2 large
   int agendaSize = 2;  // sleep agenda: 0 Small (counts), 1 Normal (3 lines), 2 Large (5 lines), 3 Max (10 lines)
   std::string nick;
 
