@@ -55,6 +55,8 @@ XSLATE_EXPORT(app_init) void app_init(void) {
   refreshToday();
   S.selected = S.today;
   openMonthOf(S.selected);
+  S.view = home();  // the chosen home screen (Month or List), so the bottom button matches what is shown
+  S.page = 0;
   pushSleepAgenda();
   S.refresh = XSLATE_REFRESH_FAST;  // opening the app is not a full flash; the cleanup comes later, once, if needed
   S.dirty = true;
