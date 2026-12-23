@@ -1,16 +1,22 @@
 {
   "id": "unit-converter",
   "name": "UNIT CONVERTER",
-  "version": "1.0.0",
+  "version": "2.0.3",
   "category": "app",
   "subcategory": "utility",
   "abi": 1,
   "min_firmware": "2.0.0",
   "author": "XSlate",
-  "description": "Offline e-ink unit converter for length, weight, and temperature (MI/KM, FT/M, IN/CM, LB/KG, F/C).",
-  "controls": ["touch", "buttons"],
-  "memory_kb": 128,
-  "permissions": ["storage"],
+  "description": "Offline unit converter with 14 categories (length, mass, temperature, volume, area, speed, time, data, energy, power, pressure, fuel, angle, currency), a side-by-side unit picker, swap, decimals, and live currency rates (ECB, with an as-of date).",
+  "controls": [
+    "touch",
+    "buttons"
+  ],
+  "memory_kb": 256,
+  "permissions": [
+    "storage",
+    "network"
+  ],
   "entry": "app.wasm",
   "icon": "icon32.bin"
 }
