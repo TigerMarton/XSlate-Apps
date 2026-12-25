@@ -157,14 +157,27 @@ inline bool nbTick() {
   if (g_nb.phase < 2 && now - g_nb.lastProgress > (g_nb.phase == 0 ? 90000 : 25000)) {
     nbFail(g_nb.phase == 0 ? "No other device found" : "Lost the other device");
   }
+  // Pump the radio first: the firmware adopts the other device's frame inside link_update, and it
+  // refuses our reply (link_send returns 0) until that frame has been read with link_recv.
+  const int st = link_update();
   uint8_t buf[192];
   const int n = link_recv(buf, sizeof buf);
   if (n >= 5 && buf[0] == kMagic) nbHandle(buf, n);
-  const int st = link_update();
   if (st == 2) {
     uint8_t f[192];
+    // A frame that was not accepted must not count as sent (a lost HELLO or ACK stalls the transfer).
+    const bool helloSent = g_nb.helloSent, needAck = g_nb.needAck, doneSent = g_nb.doneSent;
+    const int phase = g_nb.phase, closeAt = g_nb.closeAt;
+    const std::string result = g_nb.result;
     const int len = nbFrame(f);
-    link_send(f, len);
+    if (!link_send(f, len)) {
+      g_nb.helloSent = helloSent;
+      g_nb.needAck = needAck;
+      g_nb.doneSent = doneSent;
+      g_nb.phase = phase;
+      g_nb.closeAt = closeAt;
+      g_nb.result = result;
+    }
   } else if ((st == 4 || st == 0) && g_nb.phase < 2 && g_nb.active) {
     nbFail("The other device left");
   }

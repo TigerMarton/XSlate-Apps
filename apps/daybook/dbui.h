@@ -25,7 +25,7 @@ struct Trash {
 struct Nearby;  // dblink.h
 
 // Shown in Settings. Keep equal to "version" in manifest.json (run_all.sh checks).
-constexpr const char* kVersion = "2.4.2";
+constexpr const char* kVersion = "2.4.3";
 
 struct St {
   int W = 480, H = 800;
