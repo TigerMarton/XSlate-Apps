@@ -808,6 +808,9 @@ Settings parseSettings(const std::string& text) {
   const int font = settingNumber(text, "font", 0);
   s.agendaFont = font == 1 ? 1 : (font == 2 ? 2 : 0);
   s.agendaTop = settingNumber(text, "top", 0) == 1;
+  const int cgrid = settingNumber(text, "cgrid", 0);
+  s.calGrid = cgrid == 1 ? 1 : (cgrid == 2 ? 2 : 0);
+  s.headLine = settingNumber(text, "hline", 0) == 1;
   const size_t at = text.find("nick=");
   if (at != std::string::npos && (at == 0 || text[at - 1] == '\n')) {
     const size_t end = text.find('\n', at);
@@ -824,10 +827,10 @@ std::string serializeSettings(const Settings& s) {
   char buf[256];
   std::snprintf(buf, sizeof buf,
                 "first=%d\nweeks=%d\nlist=%d\ngrid=%d\nagenda=%d\nsize=%"
-                "d\ntomorrow=%d\nbottom=%d\nclock12=%d\next=%d\nfont=%d\ntop=%d\n",
+                "d\ntomorrow=%d\nbottom=%d\nclock12=%d\next=%d\nfont=%d\ntop=%d\ncgrid=%d\nhline=%d\n",
                 s.firstDay, s.weekNumbers ? 1 : 0, s.listHome ? 1 : 0, s.weekHome ? 1 : 0, s.agenda ? 1 : 0,
                 s.agendaSize, s.tomorrow ? 1 : 0, s.agendaBottom ? 1 : 0, s.clock12 ? 1 : 0, s.agendaExt ? 1 : 0,
-                s.agendaFont, s.agendaTop ? 1 : 0);
+                s.agendaFont, s.agendaTop ? 1 : 0, s.calGrid, s.headLine ? 1 : 0);
   std::string out = buf;
   if (!s.nick.empty()) {
     std::string nick = s.nick;

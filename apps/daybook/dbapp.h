@@ -39,6 +39,9 @@ enum class View : uint8_t {
   TimePick,
   Choice,
   Nearby,
+  MultiMenu,   // Settings > Send multiple: what to send
+  MultiPick,   // events and tasks from the calendar, with tick boxes
+  MultiTasks,  // tasks and whole task lists, with tick boxes
 };
 
 enum class Act : uint8_t {
@@ -110,6 +113,30 @@ enum class Act : uint8_t {
   EditNick,
   FindAgain,
   CancelNearby,
+  OpenMulti,
+  MultiCal,    // from the menu: events and tasks from the calendar
+  MultiTasksGo,// from the menu: tasks and lists
+  MultiView,   // Month / List toggle in the picker
+  MultiEv,     // tick an event row (value = row in g_rows)
+  MultiTask,   // tick a task row (value = task index)
+  MultiList,   // tick a whole list (value = list index)
+  MultiAsk,    // repeating event: 0 all repeats, 1 only this one, 2 cancel
+  MultiSend,
+  MultiClear,
+  MultiCancel,
+  MultiOpen,   // Send tasks: look into one list (value = list index)
+  SelEnter,    // Tasks: select-multiple mode
+  SelTask,
+  SelAll,
+  SelDone,
+  SelOpen,
+  SelDel,
+  SelDelDone,
+  SelYes,
+  SelNo,
+  SelExit,
+  CalGrid,
+  HeadLine,
 };
 
 enum Field : uint8_t {

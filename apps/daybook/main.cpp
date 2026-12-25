@@ -29,6 +29,9 @@ void present() {
     case View::TimePick: drawTimePick(); break;
     case View::Choice: drawChoice(); break;
     case View::Nearby: drawNearby(); break;
+    case View::MultiMenu: drawMultiMenu(); break;
+    case View::MultiPick: drawMultiPick(); break;
+    case View::MultiTasks: drawMultiTasks(); break;
   }
   // Everything is a fast update, so moving around stays quick. Ghosting is cleaned up with one half
   // refresh: at the next change of screen once 30 fast updates have piled up, or after 60 at the latest.

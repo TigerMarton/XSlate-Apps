@@ -25,7 +25,7 @@ struct Trash {
 struct Nearby;  // dblink.h
 
 // Shown in Settings. Keep equal to "version" in manifest.json (run_all.sh checks).
-constexpr const char* kVersion = "2.4.3";
+constexpr const char* kVersion = "2.5.2";
 
 struct St {
   int W = 480, H = 800;
@@ -58,6 +58,8 @@ struct St {
   int agendaFont = 0;                         // extended card text size: 0 small, 1 medium, 2 large
   int agendaSize = 2;  // sleep agenda: 0 Small (counts), 1 Normal (3 lines), 2 Large (5 lines), 3 Max (10 lines)
   std::string nick;
+  int calGrid = 0;        // month grid: 0 none, 1 light (dotted, thin), 2 dark (thick)
+  bool headLine = false;  // a line under the month/year row
 
   int page = 0, pages = 1;
 

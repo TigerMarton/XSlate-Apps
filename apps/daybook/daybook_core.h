@@ -291,6 +291,8 @@ struct Settings {
   bool agendaTop = false;  // extended card at the top of the screen instead of the bottom
   std::string nick;  // this reader's name tag, sent with what it shares (up to kMaxFrom)
   bool clock12 = false;  // 12-hour clock (AM/PM) instead of 24-hour
+  int calGrid = 0;       // month grid lines: 0 none, 1 light (thin, dotted), 2 dark (thick)
+  bool headLine = false;  // a line between the month/year row and the calendar
 };
 Settings parseSettings(const std::string& text);
 std::string serializeSettings(const Settings& settings);

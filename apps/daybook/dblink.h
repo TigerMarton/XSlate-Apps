@@ -13,7 +13,6 @@ namespace app {
 enum NbFrame : uint8_t { kHello = 1, kChunk = 2, kAck = 3, kDone = 4, kPing = 5 };
 constexpr uint8_t kMagic = 0xDB;
 constexpr size_t kChunkData = 170;
-constexpr size_t kMaxPayload = 1400;
 
 struct Nearby {
   bool active = false;
@@ -90,7 +89,7 @@ inline void nbHandle(const uint8_t* b, const int n) {
     g_nb.needAck = true;
     g_nb.ackIdx = idx;
     if (g_nb.wantChunks != 0 && g_nb.gotChunks == g_nb.wantChunks && g_nb.phase < 2) {
-      g_nb.result = takeItem(g_nb.in, g_nb.peer.empty() ? std::string() : g_nb.peer);
+      g_nb.result = takeAny(g_nb.in, g_nb.peer.empty() ? std::string() : g_nb.peer);
       g_nb.openKind = g_nb.result.compare(0, 9, "Got event") == 0 ? 1 : (g_nb.result.compare(0, 8, "Got task") == 0 ? 2 : 0);
       g_nb.phase = 2;
       g_nb.closeAt = now + 6000;  // stay long enough for the last ACK and the sender's DONE
@@ -149,7 +148,7 @@ inline bool nbTick() {
   if (!g_nb.active) return false;
   const int32_t now = sys_millis();
   const int phaseBefore = g_nb.phase;
-  const size_t chunkBefore = g_nb.chunkIdx;
+  const size_t chunkBefore = g_nb.chunkIdx, gotBefore = g_nb.gotChunks;
   if (g_nb.closeAt != 0 && now - g_nb.closeAt >= 0) {
     stopNearby();
     return true;
@@ -181,7 +180,17 @@ inline bool nbTick() {
   } else if ((st == 4 || st == 0) && g_nb.phase < 2 && g_nb.active) {
     nbFail("The other device left");
   }
-  return g_nb.phase != phaseBefore || g_nb.chunkIdx != chunkBefore || g_nb.gotChunks != 0;
+  // Progress is repainted at most about once a second: every repaint holds the radio loop for a panel refresh.
+  static int32_t lastPaint = 0;
+  if (g_nb.phase != phaseBefore) {
+    lastPaint = now;
+    return true;
+  }
+  if ((g_nb.chunkIdx != chunkBefore || g_nb.gotChunks != gotBefore) && now - lastPaint >= 1100) {
+    lastPaint = now;
+    return true;
+  }
+  return false;
 }
 
 inline void drawNearby() {
@@ -197,7 +206,7 @@ inline void drawNearby() {
       const size_t total = (g_nb.out.size() + kChunkData - 1) / kChunkData;
       l2 = "Sending " + std::to_string(std::min(g_nb.chunkIdx + 1, total)) + " of " + std::to_string(total);
     } else {
-      l2 = "Receiving...";
+      l2 = g_nb.wantChunks > 1 ? "Receiving " + std::to_string(g_nb.gotChunks) + " of " + std::to_string(g_nb.wantChunks) : std::string("Receiving...");
     }
   } else {
     l1 = g_nb.result;

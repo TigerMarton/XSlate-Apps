@@ -1,7 +1,7 @@
 {
   "id": "daybook",
   "name": "Daybook",
-  "version": "2.4.3",
+  "version": "2.5.2",
   "category": "app",
   "description": "Calendar (month, upcoming, day), events and to-do lists with repeats, send and receive over nearby, backup and restore, sleep agenda. Web companion plugin edits everything from a browser.",
   "author": "TigerMarton & XSlate Team",

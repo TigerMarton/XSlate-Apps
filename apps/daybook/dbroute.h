@@ -23,6 +23,7 @@ inline void changed() {
 }
 
 inline void go(const View v) {
+  if (v != View::Todo) selExit();
   S.stack.push_back(S.view);
   S.view = v;
   S.page = 0;
@@ -33,6 +34,15 @@ inline void go(const View v) {
 inline void back() {
   S.confirmDelete = false;
   S.confirmRestore = false;
+  if (S.view == View::Todo && g_selMode) {  // Back leaves select mode first
+    selExit();
+    return;
+  }
+  if (S.view == View::MultiTasks && M.openList >= 0) {  // from one list's tasks to the lists
+    M.openList = -1;
+    S.page = 0;
+    return;
+  }
   if (S.view == View::Nearby) stopNearby();
   if (S.stack.empty()) {
     if (S.view == home()) {
@@ -358,21 +368,10 @@ inline void taskField(const int field) {
   }
 }
 
-inline void route(const Act act, const int32_t value) {
-  if (act == Act::Nop) return;
-  S.message.clear();
-  if (act == Act::Save || act == Act::ToggleTask) S.trash = Trash{};  // something new is saved: Undo is gone
-
-  // The nearby screen's "Open it" is an Edit tap there.
-  if (S.view == View::Nearby && act == Act::Edit) {
-    const int kind = g_nb.openKind;
-    stopNearby();
-    back();
-    go(kind == 1 ? View::Detail : View::TaskDetail);
-    changed();
-    return;
-  }
-
+// Part 1 of the tap handler. The switch is split in pieces: the firmware's wasm compiler recurses once per
+// nested block, and a single switch of ~100 cases overflowed its stack (crash on the first tap).
+// Returns 0: not mine, 1: handled, 2: handled and no repaint wanted.
+inline int route0(const Act act, const int32_t value) {
   switch (act) {
     case Act::Back:
       back();
@@ -407,11 +406,17 @@ inline void route(const Act act, const int32_t value) {
       S.search.clear();
       go(View::Search);
       askKb(Kb::Find, "FIND", S.search, 40);
-      return;
+      return 2;
     case Act::FindAgain:
       askKb(Kb::Find, "FIND", S.search, 40);
-      return;
+      return 2;
     case Act::PickDay: {
+      if (S.view == View::MultiPick) {  // no jump into the day here: just look at it
+        S.selected = value;
+        openMonthOf(value);
+        S.page = 0;
+        break;
+      }
       const bool again = value == S.selected;
       S.selected = value;
       openMonthOf(value);
@@ -448,6 +453,17 @@ inline void route(const Act act, const int32_t value) {
       S.taskShown = value;
       go(View::TaskDetail);
       break;
+    default:
+      return 0;
+  }
+  return 1;
+}
+
+// Part 2 of the tap handler. The switch is split in pieces: the firmware's wasm compiler recurses once per
+// nested block, and a single switch of ~100 cases overflowed its stack (crash on the first tap).
+// Returns 0: not mine, 1: handled, 2: handled and no repaint wanted.
+inline int route1(const Act act, const int32_t value) {
+  switch (act) {
     case Act::Edit:
       if (S.view == View::Detail) {
         startDraft(S.detailIndex);
@@ -509,11 +525,11 @@ inline void route(const Act act, const int32_t value) {
       break;
     case Act::Field:
       formField(value);
-      if (S.kb != Kb::None) return;
+      if (S.kb != Kb::None) return 2;
       break;
     case Act::TField:
       taskField(value);
-      if (S.kb != Kb::None) return;
+      if (S.kb != Kb::None) return 2;
       break;
     case Act::Every:
       if (S.view == View::TaskForm) {
@@ -549,6 +565,17 @@ inline void route(const Act act, const int32_t value) {
     case Act::TimeRow:
       timeWheel(value / 16, (value % 16) - 8);
       break;
+    default:
+      return 0;
+  }
+  return 1;
+}
+
+// Part 3 of the tap handler. The switch is split in pieces: the firmware's wasm compiler recurses once per
+// nested block, and a single switch of ~100 cases overflowed its stack (crash on the first tap).
+// Returns 0: not mine, 1: handled, 2: handled and no repaint wanted.
+inline int route2(const Act act, const int32_t value) {
+  switch (act) {
     case Act::TimeStep:
       timeWheel(value / 16, ((value % 16) - 8) * 3);
       break;
@@ -639,6 +666,17 @@ inline void route(const Act act, const int32_t value) {
         S.page = 0;
       }
       break;
+    default:
+      return 0;
+  }
+  return 1;
+}
+
+// Part 4 of the tap handler. The switch is split in pieces: the firmware's wasm compiler recurses once per
+// nested block, and a single switch of ~100 cases overflowed its stack (crash on the first tap).
+// Returns 0: not mine, 1: handled, 2: handled and no repaint wanted.
+inline int route3(const Act act, const int32_t value) {
+  switch (act) {
     case Act::NewList:
       if (S.lists.size() >= cal::kMaxLists) {
         S.message = "Lists are full";
@@ -656,7 +694,7 @@ inline void route(const Act act, const int32_t value) {
       break;
     case Act::ListName:
       askKb(Kb::ListName, "LIST NAME", S.ldraft.name, cal::kMaxListName);
-      return;
+      return 2;
     case Act::OpenPicker:
       S.pickYear = S.year;
       go(View::Pick);
@@ -716,14 +754,285 @@ inline void route(const Act act, const int32_t value) {
       break;
     case Act::EditNick:
       askKb(Kb::Nick, "YOUR NAME TAG", S.nick, cal::kMaxFrom);
-      return;
+      return 2;
+    default:
+      return 0;
+  }
+  return 1;
+}
+
+// Part 5 of the tap handler. The switch is split in pieces: the firmware's wasm compiler recurses once per
+// nested block, and a single switch of ~100 cases overflowed its stack (crash on the first tap).
+// Returns 0: not mine, 1: handled, 2: handled and no repaint wanted.
+inline int route4(const Act act, const int32_t value) {
+  switch (act) {
     case Act::CancelNearby:
       back();
       break;
+    case Act::OpenMulti:
+      multiClear();
+      go(View::MultiMenu);
+      break;
+    case Act::MultiCal:
+      M.list = false;
+      go(View::MultiPick);
+      break;
+    case Act::MultiTasksGo:
+      go(View::MultiTasks);
+      break;
+    case Act::MultiView:
+      M.list = !M.list;
+      M.askIdx = -1;
+      S.page = 0;
+      break;
+    case Act::MultiEv: {
+      const int idx = value >> 17;
+      const cal::Day start = value & 0x1FFFF;
+      if (M.askIdx >= 0 || idx < 0 || static_cast<size_t>(idx) >= S.events.size()) break;
+      const int st = multiEvState(idx, start);
+      if (st == 2) {
+        dropInt(M.evAll, idx);
+      } else if (st == 1) {
+        for (size_t i = M.evOne.size(); i-- > 0;) {
+          if (M.evOne[i].idx == idx && M.evOne[i].start == start) M.evOne.erase(M.evOne.begin() + static_cast<long>(i));
+        }
+      } else if (S.events[static_cast<size_t>(idx)].repeat == cal::Repeat::None) {
+        M.evAll.push_back(idx);
+      } else {
+        M.askIdx = idx;
+        M.askStart = start;
+      }
+      break;
+    }
+    case Act::MultiAsk: {
+      const int idx = M.askIdx;
+      M.askIdx = -1;
+      if (idx < 0 || static_cast<size_t>(idx) >= S.events.size() || value == 2) break;
+      if (value == 0) {
+        for (size_t i = M.evOne.size(); i-- > 0;) {
+          if (M.evOne[i].idx == idx) M.evOne.erase(M.evOne.begin() + static_cast<long>(i));
+        }
+        M.evAll.push_back(idx);
+      } else {
+        const cal::Event& e = S.events[static_cast<size_t>(idx)];
+        M.evOne.push_back(Multi::One{idx, M.askStart, M.askStart + (e.end - e.start)});
+      }
+      break;
+    }
+    case Act::MultiTask: {
+      if (value < 0 || static_cast<size_t>(value) >= S.tasks.size()) break;
+      const uint32_t list = S.tasks[static_cast<size_t>(value)].list;
+      if (multiListOn(list)) {  // leaving one out of a ticked list: the list becomes its other tasks
+        M.lists.erase(std::remove(M.lists.begin(), M.lists.end(), list), M.lists.end());
+        for (size_t i = 0; i < S.tasks.size(); ++i) {
+          if (S.tasks[i].list == list && static_cast<int>(i) != value && !hasInt(M.tasks, static_cast<int>(i))) M.tasks.push_back(static_cast<int>(i));
+        }
+      } else if (hasInt(M.tasks, value)) {
+        dropInt(M.tasks, value);
+      } else {
+        M.tasks.push_back(value);
+      }
+      break;
+    }
+    case Act::MultiList: {
+      if (value < 0 || static_cast<size_t>(value) >= S.lists.size()) break;
+      const uint32_t id = S.lists[static_cast<size_t>(value)].id;
+      if (multiListOn(id)) {
+        M.lists.erase(std::remove(M.lists.begin(), M.lists.end(), id), M.lists.end());
+      } else {
+        M.lists.push_back(id);
+      }
+      for (size_t i = 0; i < S.tasks.size(); ++i) {
+        if (S.tasks[i].list == id) dropInt(M.tasks, static_cast<int>(i));
+      }
+      break;
+    }
+    case Act::MultiClear:
+      M.evAll.clear();
+      M.evOne.clear();
+      M.tasks.clear();
+      M.lists.clear();
+      M.askIdx = -1;
+      break;
+    case Act::MultiCancel:
+      multiClear();
+      back();
+      if (S.view == View::MultiMenu) back();
+      break;
+    case Act::MultiSend: {
+      const std::string payload = multiPayload();
+      if (payload.empty()) break;
+      startNearby(true, payload);
+      go(View::Nearby);
+      break;
+    }
+    case Act::CalGrid:
+      S.calGrid = (S.calGrid + 1) % 3;
+      saveSettings();
+      break;
+    case Act::HeadLine:
+      S.headLine = !S.headLine;
+      saveSettings();
+      break;
+    case Act::MultiOpen:
+      M.openList = value;
+      S.page = 0;
+      break;
+    case Act::SelEnter:
+      g_selMode = true;
+      g_sel.clear();
+      g_selAsk = 0;
+      break;
+    case Act::SelExit:
+      selExit();
+      break;
+    case Act::SelTask: {
+      if (value < 0 || static_cast<size_t>(value) >= S.tasks.size()) break;
+      const uint32_t id = S.tasks[static_cast<size_t>(value)].id;
+      const auto at = std::find(g_sel.begin(), g_sel.end(), id);
+      if (at != g_sel.end()) {
+        g_sel.erase(at);
+      } else {
+        g_sel.push_back(id);
+      }
+      break;
+    }
+    case Act::SelAll: {
+      if (S.curList >= S.lists.size()) break;
+      const uint32_t list = S.lists[S.curList].id;
+      size_t total = 0, on = 0;
+      for (size_t i = 0; i < S.tasks.size(); ++i) {
+        if (S.tasks[i].list != list) continue;
+        ++total;
+        if (selOn(static_cast<int>(i))) ++on;
+      }
+      g_sel.clear();
+      if (on < total) {
+        for (const cal::Task& t : S.tasks) {
+          if (t.list == list) g_sel.push_back(t.id);
+        }
+      }
+      break;
+    }
+    case Act::SelDone:
+    case Act::SelOpen: {
+      if (g_sel.empty()) {
+        S.message = "Tick tasks first";
+        break;
+      }
+      const std::vector<uint32_t> ids = g_sel;
+      int n = 0;
+      for (const uint32_t id : ids) {  // by id: finishing a repeating task adds the next one
+        size_t at = S.tasks.size();
+        for (size_t i = 0; i < S.tasks.size(); ++i) {
+          if (S.tasks[i].id == id) {
+            at = i;
+            break;
+          }
+        }
+        if (at >= S.tasks.size()) continue;
+        if (act == Act::SelDone && !S.tasks[at].done) {
+          cal::completeTask(S.tasks, at, S.today, S.nowMin);
+          ++n;
+        } else if (act == Act::SelOpen && S.tasks[at].done) {
+          cal::Task& t = S.tasks[at];
+          t.done = false;
+          t.doneOn = 0;
+          t.doneMin = -1;
+          ++n;
+        }
+      }
+      S.message = n == 0 ? std::string(act == Act::SelDone ? "Already done" : "Already open")
+                         : (act == Act::SelDone ? "Marked " + std::to_string(n) + " done" : "Marked " + std::to_string(n) + " not done");
+      if (!saveTasks()) S.message = "Card write failed";
+      break;
+    }
+    case Act::SelDel:
+      if (g_sel.empty()) {
+        S.message = "Tick tasks first";
+      } else {
+        g_selAsk = 1;
+      }
+      break;
+    case Act::SelDelDone: {
+      size_t doneN = 0;
+      if (S.curList < S.lists.size()) {
+        for (const cal::Task& t : S.tasks) {
+          if (t.list == S.lists[S.curList].id && t.done) ++doneN;
+        }
+      }
+      if (doneN == 0) {
+        S.message = "No done tasks here";
+      } else {
+        g_selAsk = 2;
+      }
+      break;
+    }
+    case Act::SelNo:
+      g_selAsk = 0;
+      break;
+    case Act::SelYes: {
+      const int ask = g_selAsk;
+      g_selAsk = 0;
+      const uint32_t list = S.curList < S.lists.size() ? S.lists[S.curList].id : 0;
+      const std::vector<uint32_t> ids = g_sel;
+      const size_t before = S.tasks.size();
+      S.tasks.erase(std::remove_if(S.tasks.begin(), S.tasks.end(),
+                                   [&](const cal::Task& t) {
+                                     if (ask == 1) return std::find(ids.begin(), ids.end(), t.id) != ids.end();
+                                     return ask == 2 && t.list == list && t.done;
+                                   }),
+                    S.tasks.end());
+      const size_t n = before - S.tasks.size();
+      S.trash = Trash{};
+      g_sel.clear();
+      S.message = "Deleted " + std::to_string(n) + (n == 1 ? " task" : " tasks");
+      if (!saveTasks()) S.message = "Card write failed";
+      break;
+    }
     case Act::Nop:
       break;
+    default:
+      return 0;
   }
-  changed();
+  return 1;
+}
+
+inline void route(const Act act, const int32_t value) {
+  if (act == Act::Nop) return;
+  S.message.clear();
+  if (act == Act::Save || act == Act::ToggleTask) S.trash = Trash{};  // something new is saved: Undo is gone
+
+  // The nearby screen's "Open it" is an Edit tap there.
+  if (S.view == View::Nearby && act == Act::Edit) {
+    const int kind = g_nb.openKind;
+    stopNearby();
+    back();
+    go(kind == 1 ? View::Detail : View::TaskDetail);
+    changed();
+    return;
+  }
+
+  if (const int r0 = route0(act, value)) {
+    if (r0 == 1) changed();
+    return;
+  }
+  if (const int r1 = route1(act, value)) {
+    if (r1 == 1) changed();
+    return;
+  }
+  if (const int r2 = route2(act, value)) {
+    if (r2 == 1) changed();
+    return;
+  }
+  if (const int r3 = route3(act, value)) {
+    if (r3 == 1) changed();
+    return;
+  }
+  if (const int r4 = route4(act, value)) {
+    if (r4 == 1) changed();
+    return;
+  }
 }
 
 // ---- the loop ----------------------------------------------------------------------------------------------------
@@ -744,7 +1053,11 @@ inline bool pagesHere() {
     case View::Lists:
     case View::Search:
     case View::Choice:
+    case View::Settings:
+    case View::MultiTasks:
       return true;
+    case View::MultiPick:
+      return M.list;
     default:
       return false;
   }
@@ -764,7 +1077,7 @@ inline void loopOnce() {
   const bool next = input_was_pressed(XSLATE_BTN_DOWN) || input_was_pressed(XSLATE_BTN_RIGHT);
   const bool prev = input_was_pressed(XSLATE_BTN_UP) || input_was_pressed(XSLATE_BTN_LEFT);
   if (next || prev) {
-    if (S.view == View::Month) return route(next ? Act::NextMonth : Act::PrevMonth, 0);
+    if (S.view == View::Month || (S.view == View::MultiPick && !M.list)) return route(next ? Act::NextMonth : Act::PrevMonth, 0);
     if (S.view == View::DatePick) return route(Act::DateStep, next ? 1 : -1);
     if (pagesHere()) return route(next ? Act::PageNext : Act::PagePrev, 0);
   }
@@ -777,7 +1090,7 @@ inline void loopOnce() {
     } else if (pagesHere()) {
       if (swipe == 1) return route(Act::PageNext, 0);
       if (swipe == 2) return route(Act::PagePrev, 0);
-    } else if (S.view == View::Month && S.lastDownX > 40) {
+    } else if ((S.view == View::Month || (S.view == View::MultiPick && !M.list)) && S.lastDownX > 40) {
       if (swipe == 3) return route(Act::NextMonth, 0);
       if (swipe == 4) return route(Act::PrevMonth, 0);
     } else if (S.view == View::DatePick && S.lastDownX > 40) {

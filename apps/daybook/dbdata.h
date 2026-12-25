@@ -70,6 +70,8 @@ inline std::string settingsText() {
   s.agendaExt = S.agendaExt;
   s.agendaFont = S.agendaFont;
   s.agendaTop = S.agendaTop;
+  s.calGrid = S.calGrid;
+  s.headLine = S.headLine;
   return cal::serializeSettings(s);
 }
 
@@ -119,6 +121,8 @@ inline void loadAll() {
     S.agendaExt = s.agendaExt;
     S.agendaFont = s.agendaFont;
     S.agendaTop = s.agendaTop;
+    S.calGrid = s.calGrid;
+    S.headLine = s.headLine;
   }
   S.curList = 0;  // the Tasks button always starts on the first list
 }
@@ -571,6 +575,258 @@ inline std::string takeItem(const std::string& text, const std::string& peer) {
     return "Got task: " + show(t.title);
   }
   return "Could not read it";
+}
+
+// ---- sending many at once ----------------------------------------------------------------------
+// One transfer carries "DBM1" + sections separated by 0x1D: an events text, a tasks text and a lists text, each in
+// the same V1 format the files use. Tasks of a sent list point at that list's id; the receiver finds or makes a
+// list with the same name. Other tasks carry list 0 and land in the first list, as a single task does.
+
+constexpr size_t kMaxPayload = 2700;  // 16 frames of 170 bytes
+constexpr char kMultiMark[] = "DBM1\x1d";
+
+struct Multi {
+  bool list = false;                 // the picker shows the upcoming list instead of the month
+  std::vector<int> evAll;            // events ticked with every repeat (index into S.events)
+  struct One {
+    int idx;
+    cal::Day start, end;
+  };
+  std::vector<One> evOne;            // single showings of repeating events
+  std::vector<int> tasks;            // tasks ticked one by one (index into S.tasks)
+  std::vector<uint32_t> lists;       // whole lists (list ids)
+  int openList = -1;                 // Send tasks: the list being looked into (index), -1 for the overview
+  int askIdx = -1;                   // a repeating event waiting for "all repeats / only this one"
+  cal::Day askStart = 0, askEnd = 0;
+};
+inline Multi M;
+
+inline void multiClear() { M = Multi{}; }
+
+// Select mode in a task list: tick tasks, then mark them done / not done or delete them.
+inline bool g_selMode = false;
+inline std::vector<uint32_t> g_sel;  // task ids
+inline int g_selAsk = 0;             // 1: delete the ticked ones?  2: delete the done ones of this list?
+
+inline bool selOn(const int idx) {
+  return idx >= 0 && static_cast<size_t>(idx) < S.tasks.size() &&
+         std::find(g_sel.begin(), g_sel.end(), S.tasks[static_cast<size_t>(idx)].id) != g_sel.end();
+}
+inline void selExit() {
+  g_selMode = false;
+  g_sel.clear();
+  g_selAsk = 0;
+}
+
+
+inline bool hasInt(const std::vector<int>& v, const int x) { return std::find(v.begin(), v.end(), x) != v.end(); }
+inline void dropInt(std::vector<int>& v, const int x) { v.erase(std::remove(v.begin(), v.end(), x), v.end()); }
+
+// 2 = every repeat ticked, 1 = this showing ticked, 0 = not ticked
+inline int multiEvState(const int idx, const cal::Day start) {
+  if (hasInt(M.evAll, idx)) return 2;
+  for (const Multi::One& o : M.evOne) {
+    if (o.idx == idx && o.start == start) return 1;
+  }
+  return 0;
+}
+
+inline bool multiTaskOn(const int idx) {
+  if (idx < 0 || static_cast<size_t>(idx) >= S.tasks.size()) return false;
+  if (hasInt(M.tasks, idx)) return true;
+  return std::find(M.lists.begin(), M.lists.end(), S.tasks[static_cast<size_t>(idx)].list) != M.lists.end();
+}
+
+inline bool multiListOn(const uint32_t id) { return std::find(M.lists.begin(), M.lists.end(), id) != M.lists.end(); }
+
+// Everything ticked, as the tasks to send (one by one plus every task of a ticked list).
+inline std::vector<int> multiTaskIndexes() {
+  std::vector<int> out;
+  for (size_t i = 0; i < S.tasks.size(); ++i) {
+    if (!S.tasks[i].done && multiTaskOn(static_cast<int>(i))) out.push_back(static_cast<int>(i));  // done ones are never sent
+  }
+  return out;
+}
+
+inline size_t multiCount() { return M.evAll.size() + M.evOne.size() + multiTaskIndexes().size(); }
+
+// The text to send, or "" with S.message set.
+inline std::string multiPayload() {
+  std::vector<cal::Event> evs;
+  for (const int i : M.evAll) {
+    if (i >= 0 && static_cast<size_t>(i) < S.events.size()) evs.push_back(S.events[static_cast<size_t>(i)]);
+  }
+  for (const Multi::One& o : M.evOne) {
+    if (o.idx < 0 || static_cast<size_t>(o.idx) >= S.events.size()) continue;
+    cal::Event e = S.events[static_cast<size_t>(o.idx)];
+    e.repeat = cal::Repeat::None;
+    e.every = 1;
+    e.hasUntil = false;
+    e.dates.clear();
+    e.start = o.start;
+    e.end = o.end;
+    evs.push_back(e);
+  }
+  std::vector<cal::Task> tks;
+  for (const int i : multiTaskIndexes()) {
+    cal::Task t = S.tasks[static_cast<size_t>(i)];
+    if (!multiListOn(t.list)) t.list = 0;  // not part of a ticked list: lands in the receiver's first list
+    tks.push_back(t);
+  }
+  std::vector<cal::TaskList> lss;
+  for (const cal::TaskList& l : S.lists) {
+    if (multiListOn(l.id)) lss.push_back(l);
+  }
+  if (evs.empty() && tks.empty()) {
+    S.message = "Tick something first";
+    return std::string();
+  }
+  if (!S.nick.empty()) {
+    for (cal::Event& e : evs) e.from = S.nick;
+    for (cal::Task& t : tks) t.from = S.nick;
+  }
+  std::string out = kMultiMark;
+  out += cal::serialize(evs);
+  out += '\x1d';
+  out += cal::serializeTasks(tks);
+  out += '\x1d';
+  out += cal::serializeLists(lss);
+  if (out.size() > kMaxPayload) {
+    S.message = "Too much for one send (" + std::to_string(out.size() / 1000) + " KB). Tick fewer.";
+    return std::string();
+  }
+  return out;
+}
+
+inline bool sameText(const std::string& a, const std::string& b) {
+  if (a.size() != b.size()) return false;
+  for (size_t i = 0; i < a.size(); ++i) {
+    if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i]))) return false;
+  }
+  return true;
+}
+
+// Adds what a multi-item transfer carries. Returns the message for the screen.
+inline std::string takeMany(const std::string& text, const std::string& peer) {
+  std::string tag = peer;
+  if (tag.size() > cal::kMaxFrom) tag = tag.substr(0, cutAt(tag, cal::kMaxFrom));
+  std::vector<cal::Event> evs;
+  std::vector<cal::Task> tks;
+  std::vector<cal::TaskList> lss;
+  size_t pos = sizeof(kMultiMark) - 1;
+  while (pos <= text.size()) {
+    size_t end = text.find('\x1d', pos);
+    if (end == std::string::npos) end = text.size();
+    const std::string part = text.substr(pos, end - pos);
+    pos = end + 1;
+    if (part.compare(0, 4, "V1\nE") == 0) {
+      cal::parse(part, evs);
+    } else if (part.compare(0, 4, "V1\nT") == 0) {
+      cal::parseTasks(part, tks);
+    } else if (part.compare(0, 4, "V1\nL") == 0) {
+      cal::parseLists(part, lss);
+    }
+  }
+  if (evs.empty() && tks.empty()) return "Could not read it";
+  int gotE = 0, gotT = 0, gotL = 0, had = 0;
+  bool full = false;
+  for (cal::Event e : evs) {
+    bool dup = false;
+    for (const cal::Event& o : S.events) {
+      if (o.title == e.title && o.start == e.start && o.end == e.end && o.allDay == e.allDay &&
+          (e.allDay || o.startMin == e.startMin) && o.repeat == e.repeat) {
+        dup = true;
+        break;
+      }
+    }
+    if (dup) {
+      ++had;
+      continue;
+    }
+    if (S.events.size() >= cal::kMaxEvents) {
+      full = true;
+      break;
+    }
+    e.id = cal::nextId(S.events);
+    if (e.from.empty()) e.from = tag;
+    S.events.push_back(e);
+    ++gotE;
+  }
+  std::vector<std::pair<uint32_t, uint32_t>> map;  // sender's list id -> ours
+  for (const cal::TaskList& l : lss) {
+    uint32_t mine = 0;
+    bool found = false;
+    for (const cal::TaskList& o : S.lists) {
+      if (sameText(o.name, l.name)) {
+        mine = o.id;
+        found = true;
+        break;
+      }
+    }
+    if (!found && S.lists.size() < cal::kMaxLists) {
+      cal::TaskList n;
+      n.id = cal::nextListId(S.lists);
+      n.name = l.name;
+      S.lists.push_back(n);
+      mine = n.id;
+      found = true;
+      ++gotL;
+    }
+    if (found) map.emplace_back(l.id, mine);
+  }
+  const uint32_t firstList = S.lists.empty() ? cal::kMainList : S.lists[0].id;
+  for (cal::Task t : tks) {
+    uint32_t list = firstList;
+    for (const auto& m : map) {
+      if (m.first == t.list && t.list != 0) list = m.second;
+    }
+    bool dup = false;
+    for (const cal::Task& o : S.tasks) {
+      if (o.list == list && o.title == t.title && o.hasDue == t.hasDue && (!t.hasDue || o.due == t.due)) {
+        dup = true;
+        break;
+      }
+    }
+    if (dup) {
+      ++had;
+      continue;
+    }
+    if (S.tasks.size() >= cal::kMaxTasks) {
+      full = true;
+      break;
+    }
+    t.id = cal::nextTaskId(S.tasks);
+    t.list = list;
+    t.done = false;
+    t.doneOn = 0;
+    t.doneMin = -1;
+    if (t.from.empty()) t.from = tag;
+    S.tasks.push_back(t);
+    ++gotT;
+  }
+  bool ok = true;
+  if (gotE) ok = saveEvents() && ok;
+  if (gotT) ok = saveTasks() && ok;
+  if (gotL) ok = saveLists() && ok;
+  std::string msg = "Got";
+  const auto part = [&msg](const int n, const char* one, const char* many) {
+    if (n == 0) return;
+    msg += (msg.size() > 3 ? ", " : " ") + std::to_string(n) + " " + (n == 1 ? one : many);
+  };
+  part(gotE, "event", "events");
+  part(gotT, "task", "tasks");
+  part(gotL, "new list", "new lists");
+  if (msg.size() == 3) msg = "Nothing new";
+  if (had) msg += " (" + std::to_string(had) + " already here)";
+  if (full) msg += ". Full: some were skipped";
+  if (!ok) msg = "Card write failed";
+  return msg;
+}
+
+// One item or many.
+inline std::string takeAny(const std::string& text, const std::string& peer) {
+  if (text.compare(0, sizeof(kMultiMark) - 1, kMultiMark) == 0) return takeMany(text, peer);
+  return takeItem(text, peer);
 }
 
 // ---- backup on the card ----------------------------------------------------------------------------
