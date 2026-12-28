@@ -1,20 +1,21 @@
 {
   "id": "daybook",
   "name": "Daybook",
-  "version": "1.0.1",
+  "version": "2.6.0",
   "category": "app",
-  "description": "Calendar (Year, Month, Week, Agenda), To-Do lists, and Google/iCloud .ics calendar sync with optional Web UI companion plugin.",
+  "description": "Calendar (Year, Month, Week, Upcoming, Day), events and to-do lists with repeats, Google/iCloud .ics feed sync, Nearby multi-item sharing, backup/restore, and styled sleep cards. Web companion plugin manages everything from a browser.",
   "author": "TigerMarton & XSlate Team",
   "permissions": [
     "storage",
-    "network"
+    "network",
+    "nearby"
   ],
   "recommended_plugins": [
     {
       "id": "daybook-web",
-      "reason": "Add events, tasks, and paste Google/iCloud .ics calendar URLs from your phone or PC browser."
+      "reason": "Add and edit events and tasks, back up and restore, from your phone or PC browser."
     }
   ],
-  "memory_kb": 512,
+  "memory_kb": 1024,
   "min_api": 1
 }

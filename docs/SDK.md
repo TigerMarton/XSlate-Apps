@@ -67,6 +67,8 @@ Always include `../../sdk/xslate_ui.h` for buttons, grid cells, status banners, 
 | `int32_t input_is_pressed(btn)` | Level-triggered button state |
 | `int32_t input_was_touch_down(&x, &y)` | Immediate touch-down coordinates (recommended for crisp e-ink responsiveness) |
 | `int32_t input_was_tapped(&x, &y)` | Tap-release coordinates |
+| `int32_t input_is_touch_held(&x, &y)` | `1` if touch is currently held down (`xslate_v1`, Firmware 2.3.0+) |
+| `int32_t input_pop_touch_sample(&x, &y, &flags)` | Pop buffered stroke sample captured outside `RenderLock` (`flags`: `1=down`, `2=move`, `4=up`, Firmware 2.3.0+) |
 | `void input_swallow_touch(void)` | Consume pending touch event |
 
 ### Sandboxed Storage (requires `"storage"` permission)

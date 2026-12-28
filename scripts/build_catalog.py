@@ -30,6 +30,7 @@ KNOWN_IMPORTS = {
     "xslate.net_is_connected", "xslate.net_last_status", "xslate.net_http_get", "xslate.net_download_file",
     "xslate.link_start", "xslate.link_update", "xslate.link_is_first", "xslate.link_peer_name",
     "xslate.link_send", "xslate.link_recv", "xslate.link_say", "xslate.link_take_say", "xslate.link_stop",
+    "xslate.input_is_touch_held", "xslate.input_pop_touch_sample",
     "wasi_snapshot_preview1.proc_exit", "wasi_snapshot_preview1.fd_write",
     "wasi_snapshot_preview1.fd_close", "wasi_snapshot_preview1.fd_seek",
     "wasi_snapshot_preview1.clock_time_get", "wasi_snapshot_preview1.random_get",

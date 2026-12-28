@@ -1,0 +1,16 @@
+{
+  "id": "sketchpad",
+  "name": "SKETCHPAD",
+  "version": "1.0.0",
+  "category": "app",
+  "subcategory": "creative",
+  "abi": 1,
+  "min_firmware": "2.3.0",
+  "author": "CrossPlay / XSlate Team",
+  "description": "Freehand e-ink drawing pad with buffered stroke capture, pen/eraser, S/M/L brush sizes, undo, and 16-slot 1-bit BMP gallery.",
+  "controls": ["touch", "buttons"],
+  "memory_kb": 512,
+  "permissions": ["storage"],
+  "entry": "app.wasm",
+  "icon": "icon32.bin"
+}
