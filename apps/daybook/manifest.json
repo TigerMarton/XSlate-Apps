@@ -1,7 +1,8 @@
 {
   "id": "daybook",
   "name": "Daybook",
-  "version": "2.6.0",
+  "version": "2.6.1",
+  "min_firmware": "2.4.1",
   "category": "app",
   "description": "Calendar (Year, Month, Week, Upcoming, Day), events and to-do lists with repeats, Google/iCloud .ics feed sync, Nearby multi-item sharing, backup/restore, and styled sleep cards. Web companion plugin manages everything from a browser.",
   "author": "TigerMarton & XSlate Team",

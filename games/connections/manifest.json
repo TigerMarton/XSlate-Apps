@@ -1,11 +1,11 @@
 {
   "id": "connections",
   "name": "CONNECTIONS",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "category": "game",
   "subcategory": "word",
   "abi": 1,
-  "min_firmware": "2.1.0",
+  "min_firmware": "2.4.1",
   "author": "XSlate",
   "description": "Full Connections with NYT Archive sync over Wi-Fi, Archive browser, Random play, One Away hints, Shuffle, and built-in offline puzzles.",
   "controls": ["touch", "buttons"],

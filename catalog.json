@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-29T19:05:54Z",
+  "updated_at": "2026-12-29T19:18:10Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -74,9 +74,9 @@
       "name": "CONNECTIONS",
       "category": "game",
       "subcategory": "word",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "abi": 1,
-      "min_firmware": "2.1.0",
+      "min_firmware": "2.4.1",
       "author": "XSlate",
       "summary": "Full Connections with NYT Archive sync over Wi-Fi, Archive browser, Random play, One Away hints, Shuffle, and built-in offline puzzles.",
       "controls": [
@@ -87,9 +87,9 @@
         "storage",
         "network"
       ],
-      "size_bytes": 21164,
-      "sha256": "a10ccc0018ea1ee425be7e93b4dae49f4932b8e9ecbb0c706924de24d1bc0079",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/connections-2.0.0.xapp",
+      "size_bytes": 21229,
+      "sha256": "d6a11de4a015c327d457f8c9a5dd12a3114a391dade42b6003738ebe7c52b393",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/connections-2.0.1.xapp",
       "icon_b64": "////////////////8AAAD+AAAAfj/n/H5/5/5+f+f+fn/n/n5/5/5+f+f+fn/n/n5/5/5+f+f+fn/n/n4AAAB+AAAAfn/n/n5/5/5+f+f+fn/n/n5/5/5+f+f+fn/n/n5/5/5+f+f+fj/n/H4AAAB/AAAA////////////////8="
     },
     {
@@ -459,9 +459,9 @@
       "name": "TRIVIA",
       "category": "game",
       "subcategory": "quiz",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "abi": 1,
-      "min_firmware": "2.1.0",
+      "min_firmware": "2.4.1",
       "author": "XSlate",
       "summary": "Full Trivia with Multiple Choice & Quizmaster modes, category & difficulty filters, live OpenTDB question sync over Wi-Fi, and offline bank.",
       "controls": [
@@ -472,9 +472,9 @@
         "storage",
         "network"
       ],
-      "size_bytes": 20530,
-      "sha256": "8cb0280dfccad226a0e64fdaba364feedc0723129693a42fc11bddf1a5d08363",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/trivia-2.0.0.xapp",
+      "size_bytes": 20599,
+      "sha256": "715782b6fb76c417bd2762afee89a75bfe8b870f0896dabcfefb96606463fefb",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/trivia-2.0.1.xapp",
       "icon_b64": "///////n5///gYH//wAA//48PH/+PDx//H5+P/h+fB/wPnwP435+x+P+f8fn/n/n5/w/5+P8P8fj/D/Hw/gfw8fgB+PP4Afzj/5/8c/+f/HP/n/zx/5/4+H+f4fwfn4P8H5+D/H8P4/4/D8f+HgeH/wBgD/+A8B//9/7//////8="
     },
     {
@@ -594,9 +594,9 @@
       "name": "DAILY QUOTE",
       "category": "app",
       "subcategory": "reading",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.4.1",
       "author": "XSlate",
       "summary": "Fetches live literary & philosophical quotes over Wi-Fi via the xslate_v1 network API, with an offline literary fallback.",
       "controls": [
@@ -607,9 +607,9 @@
         "storage",
         "network"
       ],
-      "size_bytes": 3489,
-      "sha256": "ab9afa3534ac2b225dc522a38a0ffcead871eafb31d4bc652c47c9feda4caa48",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/daily-quote-1.0.1.xapp",
+      "size_bytes": 3669,
+      "sha256": "eddf6ae17f5caa2e72d894225ec2ab01041804b7b68dd03932b40ea3ca2874f7",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/daily-quote-1.0.2.xapp",
       "icon_b64": "//////8AAP/4AAAf+AAAH/H//4/x//+P8f//j/HAA4/xwAOP8f//j/H//4/x//+P8c5zj/GOcY/x3/uP8f//j/H//4/x3/uP8Y5xj/HOcY/x//GP8f/xj/H/8Y/xznGP8c5zj/H//4/x//+P8f//j/gAAB/4AAAf/wAA//////8="
     },
     {
@@ -617,9 +617,9 @@
       "name": "Daybook",
       "category": "app",
       "subcategory": "",
-      "version": "2.6.0",
+      "version": "2.6.1",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.4.1",
       "author": "TigerMarton & XSlate Team",
       "summary": "Calendar (Year, Month, Week, Upcoming, Day), events and to-do lists with repeats, Google/iCloud .ics feed sync, Nearby multi-item sharing, backup/restore, and styled sleep cards. Web companion plugin manages everything from a browser.",
       "controls": [
@@ -631,9 +631,9 @@
         "network",
         "nearby"
       ],
-      "size_bytes": 111712,
-      "sha256": "bed1f31d6e00b5f4217b1bf13249d1cef185c5d7c309ca084ee85c49c54ed42c",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/daybook-2.6.0.xapp",
+      "size_bytes": 111877,
+      "sha256": "a9d2df59c311553603cfbd61f5376693d7a2bfe74973efef1cfe98521654761f",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/daybook-2.6.1.xapp",
       "icon_b64": "////////////j/H//4/x//+P8f/gAAAH4AAAB+AAAAfgAAAH4AAAB+AAAAfgAAAH5///5+f//+fn///n5jGMZ+YxjGfn///n5///5+YxjGfmMYxn5///5+f//+fmMYxn5jGMZ+f//+fn///n5///5+AAAAfgAAAH//////////8=",
       "recommended_plugins": [
         {
@@ -669,9 +669,9 @@
       "name": "UNIT CONVERTER",
       "category": "app",
       "subcategory": "utility",
-      "version": "2.0.3",
+      "version": "2.0.4",
       "abi": 1,
-      "min_firmware": "2.0.0",
+      "min_firmware": "2.4.1",
       "author": "TigerMarton & XSlate Team",
       "summary": "Offline unit converter with 14 categories (length, mass, temperature, volume, area, speed, time, data, energy, power, pressure, fuel, angle, currency), a side-by-side unit picker, swap, decimals, and live currency rates (ECB, with an as-of date).",
       "controls": [
@@ -682,9 +682,9 @@
         "storage",
         "network"
       ],
-      "size_bytes": 28196,
-      "sha256": "012b8834560990cfc68f5aeab2f4be016743704c111655ba69bfd427b5c0c1d2",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/unit-converter-2.0.3.xapp",
+      "size_bytes": 28256,
+      "sha256": "bdb92103ca1beb78c38db4475eefe591148437fa8ebc7fe555710eb99620b437",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/unit-converter-2.0.4.xapp",
       "icon_b64": "//////8AAP/4AAAf+AAAH/H//4/x//+P8f//j/HAA4/xwAOP8f//j/H//4/x//+P8c5zj/GOcY/x3/uP8f//j/H//4/x3/uP8Y5xj/HOcY/x//GP8f/xj/H/8Y/xznGP8c5zj/H//4/x//+P8f//j/gAAB/4AAAf/wAA//////8="
     },
     {

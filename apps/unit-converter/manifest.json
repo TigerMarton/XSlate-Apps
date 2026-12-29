@@ -1,11 +1,11 @@
 {
   "id": "unit-converter",
   "name": "UNIT CONVERTER",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "category": "app",
   "subcategory": "utility",
   "abi": 1,
-  "min_firmware": "2.0.0",
+  "min_firmware": "2.4.1",
   "author": "TigerMarton & XSlate Team",
   "description": "Offline unit converter with 14 categories (length, mass, temperature, volume, area, speed, time, data, energy, power, pressure, fuel, angle, currency), a side-by-side unit picker, swap, decimals, and live currency rates (ECB, with an as-of date).",
   "controls": [

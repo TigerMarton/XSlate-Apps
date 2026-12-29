@@ -19,6 +19,7 @@ constexpr int kMaxFeeds = 8;
 
 inline std::vector<FeedEntry> g_feeds;
 inline std::string g_feedStatus;
+inline int g_feedSyncStep = 0;  // 0=idle, 1=wait_wifi, 2=render_busy, 3=run_download
 inline bool g_feedsLoaded = false;
 
 inline void loadFeeds() {
@@ -170,14 +171,10 @@ inline int importIcsIntoEvents(const std::string& ics, const std::string& tag, c
   return added;
 }
 
-inline void syncAllFeeds() {
+inline void runFeedSync() {
   loadFeeds();
   if (g_feeds.empty()) {
     g_feedStatus = "No feeds added yet.";
-    return;
-  }
-  if (!net_is_connected()) {
-    g_feedStatus = "Wi-Fi offline. Check Settings.";
     return;
   }
   const cal::Day minDay = S.today - 60;
@@ -212,6 +209,51 @@ inline void syncAllFeeds() {
   } else {
     g_feedStatus = "Sync failed. Check feed URLs.";
   }
+}
+
+inline int beginFeedSync() {
+  loadFeeds();
+  if (g_feeds.empty()) {
+    g_feedStatus = "No feeds added yet.";
+    return 1;
+  }
+  if (g_feedSyncStep != 0) return 2;
+  const int32_t r = net_connect();
+  if (r == 1) {
+    g_feedSyncStep = 2;
+    g_feedStatus = "Syncing feeds...";
+    return 1;
+  }
+  if (r == 0) {
+    g_feedSyncStep = 1;
+    g_feedStatus = "Connecting to Wi-Fi...";
+    return 2;
+  }
+  g_feedStatus = "Wi-Fi not connected. Tap Sync Now to retry.";
+  return 1;
+}
+
+inline bool pollFeedSync() {
+  if (g_feedSyncStep == 1) {
+    const int32_t r = net_poll();
+    if (r == 1) {
+      g_feedSyncStep = 2;
+      g_feedStatus = "Syncing feeds...";
+      return true;
+    }
+    if (r < 0) {
+      g_feedSyncStep = 0;
+      g_feedStatus = "Wi-Fi not connected. Tap Sync Now to retry.";
+      return true;
+    }
+    return false;
+  }
+  if (g_feedSyncStep == 3) {
+    g_feedSyncStep = 0;
+    runFeedSync();
+    return true;
+  }
+  return false;
 }
 
 }  // namespace app

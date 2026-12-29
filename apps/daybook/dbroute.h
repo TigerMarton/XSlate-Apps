@@ -46,6 +46,7 @@ inline void back() {
   }
   if (S.view == View::Nearby) stopNearby();
   if (S.view == View::Year || S.view == View::Week || S.view == View::Feeds) {
+    if (S.view == View::Feeds) g_feedSyncStep = 0;
     S.view = (S.view == View::Feeds) ? View::Settings : View::Month;
     return;
   }
@@ -1079,6 +1080,8 @@ inline void loopOnce() {
   if (nbTick()) S.dirty = true;
   pollKeyboard();
   if (S.kb != Kb::None) return;  // the keyboard has the screen
+  if (pollFeedSync()) changed();
+  if (g_feedSyncStep != 0) return;  // wait for Wi-Fi / feed sync
 
   if (input_was_pressed(XSLATE_BTN_BACK)) {
     back();

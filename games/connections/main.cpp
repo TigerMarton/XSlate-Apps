@@ -27,7 +27,7 @@ static std::vector<cn::Puzzle> gPuzzles;
 static std::vector<uint8_t> gResults;  // 0=unplayed, 1=won, 2=lost
 static int gCurIdx = 0;
 static int gArchivePage = 0;
-static int gSyncStep = 0;  // 0=idle, 1=downloading, 2=parsing
+static int gSyncStep = 0;  // 0=idle, 1=wait_wifi, 2=downloading, 3=parsing
 static bool gSyncRendered = false;
 static char gNotice[64] = "";
 static char gSyncStatus[128] = "TAP SYNC NOW TO DOWNLOAD THE LATEST NYT CONNECTIONS PUZZLES.";
@@ -395,15 +395,16 @@ static void renderSync() {
 
   int32_t barX = m + 28, barW = full - 56, barY = cardY + cardH - 64, barH = 28;
   gfx_rect(barX, barY, barW, barH, 2, 1);
-  int pct = (gSyncStep == 0) ? (gPuzzles.size() > 6 ? 100 : 0) : (gSyncStep == 1 ? 35 : 75);
+  int pct = (gSyncStep == 0) ? (gPuzzles.size() > 6 ? 100 : 0) : (gSyncStep == 1 ? 15 : (gSyncStep == 2 ? 45 : 80));
   if (pct > 0) gfx_fill_rect(barX + 3, barY + 3, ((barW - 6) * pct) / 100, barH - 6, 1);
 
   int32_t btnY = sh - m - 52;
   int32_t half = (full - 12) / 2;
-  xui_draw_button(m, btnY, half, 52, gSyncStep > 0 ? "SYNCING..." : "SYNC NOW", gSyncStep == 0 ? 1 : 0, XSLATE_FONT_UI);
+  xui_draw_button(m, btnY, half, 52, gSyncStep == 1 ? "JOINING..." : (gSyncStep > 0 ? "SYNCING..." : "SYNC NOW"),
+                  gSyncStep == 0 ? 1 : 0, XSLATE_FONT_UI);
   xui_draw_button(m + half + 12, btnY, half, 52, "BACK", 0, XSLATE_FONT_UI);
   gfx_commit(XSLATE_REFRESH_FAST);
-  if (gSyncStep > 0) gSyncRendered = true;
+  if (gSyncStep >= 2) gSyncRendered = true;
 }
 
 static void renderHowTo() {
@@ -436,18 +437,33 @@ XSLATE_EXPORT(app_init) void app_init(void) {
 }
 
 XSLATE_EXPORT(app_loop) void app_loop(void) {
-  if (gScreen == Screen::Sync && gSyncStep > 0 && gSyncRendered) {
-    if (gSyncStep == 1) {
+  if (gScreen == Screen::Sync && gSyncStep == 1) {
+    int32_t r = net_poll();
+    if (r == 1) {
+      gSyncStep = 2;
+      gSyncRendered = false;
+      std::snprintf(gSyncStatus, sizeof(gSyncStatus), "STEP 1/2: DOWNLOADING NYT CONNECTIONS ARCHIVE...");
+      sys_request_update();
+    } else if (r < 0) {
+      gSyncStep = 0;
+      std::snprintf(gSyncStatus, sizeof(gSyncStatus), "WI-FI NOT CONNECTED. TAP SYNC NOW TO TRY AGAIN.");
+      sys_request_update();
+    }
+    return;
+  }
+
+  if (gScreen == Screen::Sync && gSyncStep >= 2 && gSyncRendered) {
+    if (gSyncStep == 2) {
       int32_t got = net_download_file(kSyncUrl, "tmp_conn.json");
       if (got > 0) {
-        gSyncStep = 2;
+        gSyncStep = 3;
         gSyncRendered = false;
         std::snprintf(gSyncStatus, sizeof(gSyncStatus), "STEP 2/2: PARSING NYT PUZZLES...");
       } else {
         gSyncStep = 0;
         std::snprintf(gSyncStatus, sizeof(gSyncStatus), "DOWNLOAD FAILED. CHECK WI-FI AND TRY AGAIN.");
       }
-    } else if (gSyncStep == 2) {
+    } else if (gSyncStep == 3) {
       if (parseSyncedJson("tmp_conn.json")) {
         std::snprintf(gSyncStatus, sizeof(gSyncStatus), "SYNC COMPLETE! %u NYT PUZZLES READY.",
                       (unsigned)gPuzzles.size());
@@ -565,18 +581,25 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
       int32_t btnY = sh - m - 52, half = (full - 12) / 2;
       if (ty >= btnY) {
         if (tx < m + half && gSyncStep == 0) {
-          if (!net_is_connected()) {
-            std::snprintf(gSyncStatus, sizeof(gSyncStatus), "WI-FI IS OFFLINE. CONNECT TO WI-FI IN SETTINGS FIRST.");
-          } else {
-            gSyncStep = 1;
+          int32_t r = net_connect();
+          if (r == 1) {
+            gSyncStep = 2;
             gSyncRendered = false;
             std::snprintf(gSyncStatus, sizeof(gSyncStatus), "STEP 1/2: DOWNLOADING NYT CONNECTIONS ARCHIVE...");
+            dirty = true;
+          } else if (r == 0) {
+            gSyncStep = 1;
+            gSyncRendered = false;
+            std::snprintf(gSyncStatus, sizeof(gSyncStatus), "CONNECTING TO WI-FI...");
+          } else {
+            std::snprintf(gSyncStatus, sizeof(gSyncStatus), "WI-FI NOT CONNECTED. TAP SYNC NOW TO TRY AGAIN.");
+            dirty = true;
           }
         } else if (tx >= m + half) {
           gSyncStep = 0;
           gScreen = Screen::Menu;
+          dirty = true;
         }
-        dirty = true;
       }
     } else if (gScreen == Screen::HowTo) {
       if (ty >= sh - m - 52) { gScreen = Screen::Menu; dirty = true; }

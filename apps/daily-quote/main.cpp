@@ -84,15 +84,16 @@ static void loadCache() {
   }
 }
 
-static void fetchLiveQuote() {
-  if (!net_is_connected()) {
-    gOfflineIdx = (gOfflineIdx + 1) % kNumOffline;
-    copyStr(gQuote, sizeof(gQuote), kOffline[gOfflineIdx].text);
-    copyStr(gAuthor, sizeof(gAuthor), kOffline[gOfflineIdx].author);
-    copyStr(gStatus, sizeof(gStatus), "OFFLINE - SHOWING BUILT-IN QUOTE");
-    return;
-  }
+static int gFetchState = 0;  // 0=idle, 1=wait_wifi, 2=render_fetching, 3=do_http
 
+static void showOfflineQuote(const char* status) {
+  gOfflineIdx = (gOfflineIdx + 1) % kNumOffline;
+  copyStr(gQuote, sizeof(gQuote), kOffline[gOfflineIdx].text);
+  copyStr(gAuthor, sizeof(gAuthor), kOffline[gOfflineIdx].author);
+  copyStr(gStatus, sizeof(gStatus), status);
+}
+
+static void doHttpFetch() {
   int32_t n = net_http_get("https://zenquotes.io/api/random", gHttpBuf, (int32_t)sizeof(gHttpBuf));
   if (n > 0) {
     char q[220], a[64];
@@ -106,14 +107,27 @@ static void fetchLiveQuote() {
   }
 
   // Fallback on HTTP error
-  gOfflineIdx = (gOfflineIdx + 1) % kNumOffline;
-  copyStr(gQuote, sizeof(gQuote), kOffline[gOfflineIdx].text);
-  copyStr(gAuthor, sizeof(gAuthor), kOffline[gOfflineIdx].author);
   char msg[64];
   size_t p = x_append_str(msg, 0, sizeof(msg), "FETCH ERR (HTTP ");
   p = x_append_int(msg, p, sizeof(msg), net_last_status(), 0);
   x_append_str(msg, p, sizeof(msg), ") - OFFLINE FALLBACK");
-  copyStr(gStatus, sizeof(gStatus), msg);
+  showOfflineQuote(msg);
+}
+
+static bool startFetch() {
+  const int32_t r = net_connect();
+  if (r == 1) {
+    gFetchState = 2;
+    copyStr(gStatus, sizeof(gStatus), "FETCHING LIVE QUOTE...");
+    return true;
+  }
+  if (r == 0) {
+    gFetchState = 1;
+    copyStr(gStatus, sizeof(gStatus), "CONNECTING TO WI-FI...");
+    return false;
+  }
+  showOfflineQuote("OFFLINE - SHOWING BUILT-IN QUOTE");
+  return true;
 }
 
 static void drawWrappedText(int32_t x, int32_t y, int32_t maxW, int32_t lineH, const char* text) {
@@ -163,10 +177,31 @@ extern "C" {
 
 XSLATE_EXPORT(app_init) void app_init(void) {
   loadCache();
-  copyStr(gStatus, sizeof(gStatus), net_is_connected() ? "WI-FI READY - TAP FETCH" : "OFFLINE - TAP NEXT QUOTE");
+  copyStr(gStatus, sizeof(gStatus), "TAP FETCH FOR A NEW QUOTE");
 }
 
 XSLATE_EXPORT(app_loop) void app_loop(void) {
+  if (gFetchState == 1) {
+    const int32_t r = net_poll();
+    if (r == 1) {
+      gFetchState = 2;
+      copyStr(gStatus, sizeof(gStatus), "FETCHING LIVE QUOTE...");
+      sys_request_update();
+    } else if (r < 0) {
+      gFetchState = 0;
+      showOfflineQuote("OFFLINE - SHOWING BUILT-IN QUOTE");
+      sys_request_update();
+    }
+    return;
+  }
+  if (gFetchState == 2) return;
+  if (gFetchState == 3) {
+    gFetchState = 0;
+    doHttpFetch();
+    sys_request_update();
+    return;
+  }
+
   if (input_was_pressed(XSLATE_BTN_BACK)) {
     sys_leave();
     return;
@@ -174,8 +209,7 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
 
   bool dirty = false;
   if (input_was_pressed(XSLATE_BTN_CONFIRM)) {
-    fetchLiveQuote();
-    dirty = true;
+    if (startFetch()) dirty = true;
   }
 
   int32_t tx = 0, ty = 0;
@@ -190,15 +224,13 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
 
     if (ty >= btnY && ty <= btnY + btnH) {
       if (tx < margin + halfW) {
-        fetchLiveQuote();
-        dirty = true;
+        if (startFetch()) dirty = true;
       } else {
         sys_leave();
         return;
       }
     } else {
-      fetchLiveQuote();
-      dirty = true;
+      if (startFetch()) dirty = true;
     }
   }
 
@@ -233,10 +265,14 @@ XSLATE_EXPORT(app_render) void app_render(void) {
   int32_t aw = gfx_text_w(XSLATE_FONT_UI, attr);
   gfx_draw_caps_centered(XSLATE_FONT_UI, margin + (fullW - aw) / 2, cardY + cardH - 64, 36, attr, 1);
 
-  drawButton(margin, btnY, halfW, btnH, net_is_connected() ? "FETCH LIVE" : "NEXT QUOTE", true);
+  drawButton(margin, btnY, halfW, btnH, gFetchState > 0 ? "FETCHING..." : "FETCH QUOTE", true);
   drawButton(margin + halfW + 12, btnY, halfW, btnH, "EXIT", false);
 
   gfx_commit(XSLATE_REFRESH_FAST);
+  if (gFetchState == 2) {
+    gFetchState = 3;
+    sys_request_update();
+  }
 }
 
 XSLATE_EXPORT(app_on_exit) void app_on_exit(void) {}

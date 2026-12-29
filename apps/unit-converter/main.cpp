@@ -4,7 +4,7 @@
 //   * tap FROM or TO to open the picker: all units on the left, the units they convert to on the right
 //   * the double arrow swaps FROM and TO
 //   * CURRENCY: rates from the ECB via api.frankfurter.dev (free, no key), saved on the card with the "as of" date;
-//     UPDATE needs Wi-Fi, which is joined from the XSlate Store
+//     UPDATE uses the system Wi-Fi picker when not connected
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -109,7 +109,7 @@ double gRate[kNumCur];     // per EUR; 0 = unknown
 char gRateDate[16] = "";   // the ECB's date for these rates
 char gChecked[24] = "";    // "23 DEC 21:05": when this device last fetched them
 char gMsg[160] = "";
-int gFetch = 0;            // 0 idle, 1 "updating" screen asked for, 2 on screen: do the request now
+int gFetch = 0;            // 0 idle, 1 waiting for Wi-Fi, 2 render "updating", 3 run request now
 char gHttp[4096];
 
 const char* kMon[12] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
@@ -648,10 +648,6 @@ bool parseRates(const char* json) {
 }
 
 void doUpdate() {
-  if (!net_is_connected()) {
-    showMessage("NO WI-FI. GO BACK TO THE APPS/GAMES MENU, AND OPEN THE XSLATE STORE TO CONNECT TO THE WIFI (+ ICON, TOP RIGHT).");
-    return;
-  }
   const int32_t n = net_http_get("https://api.frankfurter.dev/v1/latest", gHttp, static_cast<int32_t>(sizeof(gHttp)) - 1);
   if (n > 0) {
     gHttp[n] = '\0';
@@ -670,7 +666,8 @@ void doUpdate() {
     return;
   }
   char m[120];
-  if (n == -4) std::snprintf(m, sizeof(m), "NOT ENOUGH MEMORY FOR A SECURE CONNECTION. CLOSE OTHER APPS AND TRY AGAIN.");
+  if (n == -2) std::snprintf(m, sizeof(m), "WI-FI NOT CONNECTED. TAP UPDATE TO TRY AGAIN.");
+  else if (n == -4) std::snprintf(m, sizeof(m), "NOT ENOUGH MEMORY FOR A SECURE CONNECTION. CLOSE OTHER APPS AND TRY AGAIN.");
   else std::snprintf(m, sizeof(m), "COULD NOT REACH THE RATES SERVER (%d / HTTP %d). TRY AGAIN LATER.", n, net_last_status());
   showMessage(m);
 }
@@ -696,7 +693,14 @@ void tapMain(int tx, int ty) {
     return;
   }
   if (L.curH && inside(tx, ty, kMargin + L.full - 140, L.curY, 140, L.curH)) {
-    gFetch = 1;
+    const int32_t r = net_connect();
+    if (r == 1) {
+      gFetch = 2;
+    } else if (r == 0) {
+      gFetch = 1;
+    } else {
+      showMessage("WI-FI NOT CONNECTED. TAP UPDATE TO TRY AGAIN.");
+    }
     return;
   }
   for (int r = 0; r < 5; ++r) {
@@ -726,7 +730,20 @@ XSLATE_EXPORT(app_init) void app_init(void) {
 }
 
 XSLATE_EXPORT(app_loop) void app_loop(void) {
-  if (gFetch == 2) {  // the "updating" screen is up: now the (blocking) request
+  if (gFetch == 1) {
+    const int32_t r = net_poll();
+    if (r == 1) {
+      gFetch = 2;
+      sys_request_update();
+    } else if (r < 0) {
+      gFetch = 0;
+      showMessage("WI-FI NOT CONNECTED. TAP UPDATE TO TRY AGAIN.");
+      sys_request_update();
+    }
+    return;
+  }
+  if (gFetch == 2) return;
+  if (gFetch == 3) {  // the "updating" screen is up: now the (blocking) request
     gFetch = 0;
     doUpdate();
     sys_request_update();
@@ -779,14 +796,14 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
   }
   if (changed) {
     if (gView == View::Main) saveState();
-    sys_request_update();
+    if (gFetch != 1) sys_request_update();
   }
 }
 
 XSLATE_EXPORT(app_render) void app_render(void) {
-  if (gFetch == 1) {
+  if (gFetch == 2) {
     renderBusy();
-    gFetch = 2;
+    gFetch = 3;
     sys_request_update();  // one more loop: the request runs there
     return;
   }

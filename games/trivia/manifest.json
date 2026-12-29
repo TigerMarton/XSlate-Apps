@@ -1,11 +1,11 @@
 {
   "id": "trivia",
   "name": "TRIVIA",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "category": "game",
   "subcategory": "quiz",
   "abi": 1,
-  "min_firmware": "2.1.0",
+  "min_firmware": "2.4.1",
   "author": "XSlate",
   "description": "Full Trivia with Multiple Choice & Quizmaster modes, category & difficulty filters, live OpenTDB question sync over Wi-Fi, and offline bank.",
   "controls": ["touch", "buttons"],
