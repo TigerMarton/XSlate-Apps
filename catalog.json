@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-28T03:58:39Z",
+  "updated_at": "2026-12-29T15:04:21Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -647,7 +647,7 @@
       "name": "SKETCHPAD",
       "category": "app",
       "subcategory": "creative",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "abi": 1,
       "min_firmware": "2.3.0",
       "author": "CrossPlay / XSlate Team",
@@ -659,9 +659,9 @@
       "permissions": [
         "storage"
       ],
-      "size_bytes": 21968,
-      "sha256": "9383a0e8a4698f76d2e8f300ec4eda669f2a88ba683d46aa40e62ef7464a1cd0",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/sketchpad-1.0.0.xapp",
+      "size_bytes": 21987,
+      "sha256": "577eba7c3f6f24612705a3629bc2d63dc5b03a2bf3de169134a9331cce880533",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/sketchpad-1.0.1.xapp",
       "icon_b64": "AAAAAH////5AAAACQAAA4kAAAbJAAAMaQAAG6kAADRpAABoyQAA0YkAAaMJAANGCQAGjAkADRgJABowCQA0YAkAaMAJANGACQGjAAkDRgAJBuwACQZ4AAkMMAAJD2AACR+AAAkfAAAJHH//iQAAAAkAAAAJAAAACf////gAAAAA="
     },
     {

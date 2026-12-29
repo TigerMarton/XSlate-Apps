@@ -308,20 +308,12 @@ XSLATE_EXPORT(app_init) void app_init(void) {
 }
 
 XSLATE_EXPORT(app_loop) void app_loop(void) {
-  if (input_was_pressed(XSLATE_BTN_BACK)) {
-    if (gMode == Mode::Draw) {
-      if (gDirty) saveSketch(gSlot);
-      gMode = Mode::Gallery;
-      requestDraw(XSLATE_REFRESH_FULL);
-    } else {
-      sys_leave();
-    }
-    return;
-  }
-
-  // Drain lock-free touch sample stream captured outside RenderLock!
+  // Drain lock-free touch sample stream captured outside RenderLock BEFORE
+  // checking Back so a stroke near the left edge cannot abort drawing early.
   int32_t sx = 0, sy = 0, sf = 0;
   bool canvasChanged = false;
+  bool sawCanvasTouch = false;
+  bool hadStrokeEnd = false;
   while (input_pop_touch_sample(&sx, &sy, &sf)) {
     if (gMode != Mode::Draw) continue;
     const bool inCanvas = hit(sx, sy, gCanvasX, gCanvasY, gCanvasW, gCanvasH);
@@ -331,6 +323,7 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
       if (inCanvas) {
         snapshotUndo();
         gDrawingStroke = true;
+        sawCanvasTouch = true;
         gStrokeLastX = cx;
         gStrokeLastY = cy;
         stampStroke(cx, cy, cx, cy);
@@ -339,6 +332,7 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
         handleEditorTap(sx, sy);
       }
     } else if ((sf & 2) && gDrawingStroke) {  // move
+      sawCanvasTouch = true;
       const int clampedX = cx < 0 ? 0 : (cx >= gCanvasW ? gCanvasW - 1 : cx);
       const int clampedY = cy < 0 ? 0 : (cy >= gCanvasH ? gCanvasH - 1 : cy);
       stampStroke(gStrokeLastX, gStrokeLastY, clampedX, clampedY);
@@ -346,18 +340,36 @@ XSLATE_EXPORT(app_loop) void app_loop(void) {
       gStrokeLastY = clampedY;
       canvasChanged = true;
     } else if (sf & 4) {  // up
+      if (gDrawingStroke) {
+        sawCanvasTouch = true;
+        hadStrokeEnd = true;
+      }
       gDrawingStroke = false;
       gStrokeLastX = -1;
       gStrokeLastY = -1;
     }
   }
 
-  if (canvasChanged) {
+  if (canvasChanged || hadStrokeEnd) {
     const int32_t now = sys_millis();
-    if (!gDrawingStroke || now - gLastStrokeCommitMs >= 80) {
+    if (!gDrawingStroke || now - gLastStrokeCommitMs >= 120) {
       gLastStrokeCommitMs = now;
       requestDraw(XSLATE_REFRESH_FAST);
     }
+  }
+
+  if (input_was_pressed(XSLATE_BTN_BACK)) {
+    if (sawCanvasTouch || gDrawingStroke) {
+      return;  // Suppress left-edge Back swipe synthesized from a canvas stroke.
+    }
+    if (gMode == Mode::Draw) {
+      if (gDirty) saveSketch(gSlot);
+      gMode = Mode::Gallery;
+      requestDraw(XSLATE_REFRESH_FULL);
+    } else {
+      sys_leave();
+    }
+    return;
   }
 
   if (gMode == Mode::Gallery) {
