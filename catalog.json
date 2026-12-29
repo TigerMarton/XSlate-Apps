@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-29T15:04:21Z",
+  "updated_at": "2026-12-29T15:50:58Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -437,11 +437,11 @@
       "name": "TRAIN TRACKS",
       "category": "game",
       "subcategory": "puzzle",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "abi": 1,
-      "min_firmware": "2.1.0",
+      "min_firmware": "2.3.0",
       "author": "XSlate",
-      "summary": "Full Train Tracks with CrossPlay unique-solution puzzle generator (6x6, 8x8, 10x10), 3-tier logic Solver hints, Check, Undo, and Resume.",
+      "summary": "Full CrossPlay Train Tracks with rail/sleeper graphics, curved arcs, subway stations, left/top clue chips, hold-to-cross, undo/redo, live preview, 4-page visual guide, and unique-solution puzzles (6x6, 8x8, 10x10).",
       "controls": [
         "touch",
         "buttons"
@@ -449,9 +449,9 @@
       "permissions": [
         "storage"
       ],
-      "size_bytes": 20668,
-      "sha256": "290032497ea093c18d3bbdad8e329c878f1a9f5b7cf05d8399f32cb554064842",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/train-tracks-2.0.0.xapp",
+      "size_bytes": 24437,
+      "sha256": "94d918dba7b5bc78fbee377656c1032e684e4aa9ece0a9b609b1d811424aecbb",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/train-tracks-2.1.0.xapp",
       "icon_b64": "////////3f///4j////A////4f///cH///iA///8DH///h4z/9wfAf+ID4P/wMeH/+HjA/3B8BH4gPg7/Ax4f/4eMD/cHwEfiA+Dv8DHh//h4wP/wfAR/4D4O//MeH///jA///8BH///g7///4f///8D////Ef///7v///////8="
     },
     {
