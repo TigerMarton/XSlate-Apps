@@ -1,13 +1,13 @@
 {
   "id": "wordle",
   "name": "WORDLE",
-  "version": "2.1.6",
+  "version": "2.1.7",
   "category": "game",
   "subcategory": "word",
   "abi": 1,
-  "min_firmware": "2.1.0",
+  "min_firmware": "2.4.1",
   "author": "TigerMarton & XSlate Team",
-  "description": "Wordle with the original screens, archive calendar, download on GET PUZZLES (auto-joins saved Wi-Fi on XSlate 2.3.0+), and EXPLAIN: each answer's meaning is saved on the card for offline reading.",
+  "description": "Wordle with the original screens, archive calendar, download on GET PUZZLES (uses the system Wi-Fi picker on XSlate 2.4.1+), and EXPLAIN: each answer's meaning is saved on the card for offline reading.",
   "controls": [
     "touch",
     "buttons"

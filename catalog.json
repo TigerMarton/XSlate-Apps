@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-29T15:50:58Z",
+  "updated_at": "2026-12-29T19:05:54Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -526,11 +526,11 @@
       "name": "WORDLE",
       "category": "game",
       "subcategory": "word",
-      "version": "2.1.6",
+      "version": "2.1.7",
       "abi": 1,
-      "min_firmware": "2.1.0",
+      "min_firmware": "2.4.1",
       "author": "TigerMarton & XSlate Team",
-      "summary": "Wordle with the original screens, archive calendar, download on GET PUZZLES (auto-joins saved Wi-Fi on XSlate 2.3.0+), and EXPLAIN: each answer's meaning is saved on the card for offline reading.",
+      "summary": "Wordle with the original screens, archive calendar, download on GET PUZZLES (uses the system Wi-Fi picker on XSlate 2.4.1+), and EXPLAIN: each answer's meaning is saved on the card for offline reading.",
       "controls": [
         "touch",
         "buttons"
@@ -539,9 +539,9 @@
         "storage",
         "network"
       ],
-      "size_bytes": 32974,
-      "sha256": "6d8d7b455c543704e1bd4797036acdec0af06efc6b2b2a31df223176aa780ea6",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/wordle-2.1.6.xapp",
+      "size_bytes": 33001,
+      "sha256": "aba6464c128ecb537381b0db91bf08c6af9177dbc245355abec5faced8db9076",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/wordle-2.1.7.xapp",
       "icon_b64": "///////////////////////+f////D////w////4H///+B////GP///xj///48f//+PH///H4///x+P//4AB//+AAf//D/D//x/4//4//H/+P/x//n/+f//////////z////4///+8P///GH///wD///+B////w///////////8="
     },
     {

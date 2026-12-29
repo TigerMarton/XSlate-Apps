@@ -27,7 +27,7 @@ KNOWN_IMPORTS = {
     "xslate.sys_has_plugin", "xslate.sys_set_sleep_agenda",
     "xslate.sys_imu_enable", "xslate.sys_imu_accel",
     "xslate.ui_keyboard_open", "xslate.ui_keyboard_poll",
-    "xslate.net_is_connected", "xslate.net_last_status", "xslate.net_http_get", "xslate.net_download_file",
+    "xslate.net_is_connected", "xslate.net_connect", "xslate.net_poll", "xslate.net_last_status", "xslate.net_http_get", "xslate.net_download_file",
     "xslate.link_start", "xslate.link_update", "xslate.link_is_first", "xslate.link_peer_name",
     "xslate.link_send", "xslate.link_recv", "xslate.link_say", "xslate.link_take_say", "xslate.link_stop",
     "xslate.input_is_touch_held", "xslate.input_pop_touch_sample",

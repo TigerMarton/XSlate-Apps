@@ -396,6 +396,8 @@ int32_t sys_imu_accel(int32_t* out_3) {
 // ---- Network ----------------------------------------------------------------
 
 int32_t net_is_connected(void) { return dsn_wifi_connect() == 0 ? 1 : 0; }
+int32_t net_connect(void) { return dsn_wifi_connect() == 0 ? 1 : -1; }
+int32_t net_poll(void) { return net_is_connected() ? 1 : -1; }
 int32_t net_last_status(void) { return g_net_status; }
 
 int32_t net_http_get(const char* url, void* out_buf, int32_t cap) {

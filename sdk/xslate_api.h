@@ -130,6 +130,10 @@ XSLATE_IMPORT(sys_imu_accel) int32_t sys_imu_accel(int32_t* out_3);
 
 // Optional Network (gated by "network" permission in manifest.json)
 XSLATE_IMPORT(net_is_connected) int32_t net_is_connected(void);
+// Starts the system Wi-Fi connect/picker flow (async on WASM).
+// Returns: 1=connected, 0=connecting/picker open (poll with net_poll), -1=failed/cancelled.
+XSLATE_IMPORT(net_connect) int32_t net_connect(void);
+XSLATE_IMPORT(net_poll) int32_t net_poll(void);
 XSLATE_IMPORT(net_last_status) int32_t net_last_status(void);
 XSLATE_IMPORT(net_http_get) int32_t net_http_get(const char* url, void* out_buf, int32_t cap);
 XSLATE_IMPORT(net_download_file) int32_t net_download_file(const char* url, const char* filename);

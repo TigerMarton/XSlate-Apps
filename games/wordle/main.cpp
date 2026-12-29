@@ -20,9 +20,9 @@ constexpr int kDispFont = XSLATE_FONT_LARGE;
 constexpr int kTileFont = XSLATE_FONT_UI;
 constexpr const char* kNoWifi = "NO WI-FI";
 constexpr const char* kNoWifiHelp =
-    "COULD NOT JOIN SAVED WI-FI. CHECK YOUR NETWORK IN SETTINGS, THEN TRY AGAIN.";
-int32_t wifiConnect() { return net_is_connected() ? 1 : -1; }
-int32_t wifiPoll() { return -1; }
+    "COULD NOT CONNECT TO WI-FI. TAP RETRY TO OPEN WI-FI SETTINGS.";
+int32_t wifiConnect() { return net_connect(); }
+int32_t wifiPoll() { return net_poll(); }
 
 using wordle::Mark;
 
