@@ -1,0 +1,183 @@
+#pragma once
+#include <cstddef>
+#include <utility>
+
+namespace std {
+
+template <class T>
+constexpr const T& min(const T& a, const T& b) {
+  return (b < a) ? b : a;
+}
+
+template <class T, class Compare>
+constexpr const T& min(const T& a, const T& b, Compare comp) {
+  return comp(b, a) ? b : a;
+}
+
+template <class T>
+constexpr const T& max(const T& a, const T& b) {
+  return (a < b) ? b : a;
+}
+
+template <class T, class Compare>
+constexpr const T& max(const T& a, const T& b, Compare comp) {
+  return comp(a, b) ? b : a;
+}
+
+template <class T>
+constexpr const T& clamp(const T& v, const T& lo, const T& hi) {
+  return (v < lo) ? lo : (hi < v) ? hi : v;
+}
+
+template <class T, class Compare>
+constexpr const T& clamp(const T& v, const T& lo, const T& hi, Compare comp) {
+  return comp(v, lo) ? lo : comp(hi, v) ? hi : v;
+}
+
+#if defined(__SIZEOF_LONG__) && defined(__SIZEOF_INT__) && (__SIZEOF_LONG__ == __SIZEOF_INT__)
+constexpr long clamp(long v, int lo, int hi) {
+  return (v < lo) ? lo : (hi < v) ? hi : v;
+}
+#endif
+
+template <class It, class T>
+It find(It first, It last, const T& value) {
+  for (; first != last; ++first) {
+    if (*first == value) return first;
+  }
+  return last;
+}
+
+template <class It, class Pred>
+It find_if(It first, It last, Pred pred) {
+  for (; first != last; ++first) {
+    if (pred(*first)) return first;
+  }
+  return last;
+}
+
+template <class It, class T>
+It remove(It first, It last, const T& value) {
+  first = find(first, last, value);
+  if (first != last) {
+    for (It i = first; ++i != last;) {
+      if (!(*i == value)) {
+        *first = move(*i);
+        ++first;
+      }
+    }
+  }
+  return first;
+}
+
+template <class It, class Pred>
+It remove_if(It first, It last, Pred pred) {
+  first = find_if(first, last, pred);
+  if (first != last) {
+    for (It i = first; ++i != last;) {
+      if (!pred(*i)) {
+        *first = move(*i);
+        ++first;
+      }
+    }
+  }
+  return first;
+}
+
+template <class It>
+It unique(It first, It last) {
+  if (first == last) return last;
+  It result = first;
+  while (++first != last) {
+    if (!(*result == *first) && ++result != first) {
+      *result = move(*first);
+    }
+  }
+  return ++result;
+}
+
+template <class It, class BinaryPred>
+It unique(It first, It last, BinaryPred pred) {
+  if (first == last) return last;
+  It result = first;
+  while (++first != last) {
+    if (!pred(*result, *first) && ++result != first) {
+      *result = move(*first);
+    }
+  }
+  return ++result;
+}
+
+template <class BidirIt>
+void reverse(BidirIt first, BidirIt last) {
+  while (first != last && first != --last) {
+    swap(*first, *last);
+    ++first;
+  }
+}
+
+template <class RandomIt, class Compare>
+void sort(RandomIt first, RandomIt last, Compare comp) {
+  // Iterative heapsort: O(N log N) worst-case, O(1) stack (safe under 32 KB app stack).
+  const ptrdiff_t n = last - first;
+  if (n <= 1) return;
+  auto siftDown = [&](ptrdiff_t start, ptrdiff_t end) {
+    ptrdiff_t root = start;
+    while (root * 2 + 1 < end) {
+      ptrdiff_t child = root * 2 + 1;
+      if (child + 1 < end && comp(first[child], first[child + 1])) ++child;
+      if (!comp(first[root], first[child])) return;
+      swap(first[root], first[child]);
+      root = child;
+    }
+  };
+  for (ptrdiff_t start = (n - 2) / 2; start >= 0; --start) siftDown(start, n);
+  for (ptrdiff_t end = n - 1; end > 0; --end) {
+    swap(first[0], first[end]);
+    siftDown(0, end);
+  }
+}
+
+template <class RandomIt>
+void sort(RandomIt first, RandomIt last) {
+  sort(first, last, [](const auto& a, const auto& b) { return a < b; });
+}
+
+template <class It, class Compare>
+bool is_sorted(It first, It last, Compare comp) {
+  if (first == last) return true;
+  It next = first;
+  while (++next != last) {
+    if (comp(*next, *first)) return false;
+    first = next;
+  }
+  return true;
+}
+
+template <class It>
+bool is_sorted(It first, It last) {
+  return is_sorted(first, last, [](const auto& a, const auto& b) { return a < b; });
+}
+
+template <class BidirIt>
+bool next_permutation(BidirIt first, BidirIt last) {
+  if (first == last) return false;
+  BidirIt i = last;
+  if (first == --i) return false;
+  for (;;) {
+    BidirIt i1 = i;
+    if (*--i < *i1) {
+      BidirIt i2 = last;
+      while (!(*i < *--i2)) {}
+      swap(*i, *i2);
+      reverse(i1, last);
+      return true;
+    }
+    if (i == first) {
+      reverse(first, last);
+      return false;
+    }
+  }
+}
+
+}  // namespace std

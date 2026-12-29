@@ -9,8 +9,13 @@
 //         -Wl,--no-entry -Wl,--export=app_init -Wl,--export=app_loop
 //         -Wl,--export=app_render -Wl,--export=app_on_exit ...
 
+#if defined(__wasm__)
 #define XSLATE_IMPORT(name) __attribute__((import_module("xslate"), import_name(#name)))
 #define XSLATE_EXPORT(name) __attribute__((export_name(#name)))
+#else
+#define XSLATE_IMPORT(name)
+#define XSLATE_EXPORT(name)
+#endif
 
 #ifdef __cplusplus
 extern "C" {

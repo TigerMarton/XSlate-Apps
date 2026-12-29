@@ -1,0 +1,418 @@
+#pragma once
+#include <cctype>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <utility>
+
+namespace std {
+
+class string {
+ public:
+  using value_type = char;
+  using size_type = size_t;
+  using iterator = char*;
+  using const_iterator = const char*;
+  static constexpr size_type npos = static_cast<size_type>(-1);
+
+  constexpr string() noexcept : data_(nullptr), size_(0), cap_(0) {}
+
+  string(const char* s) : data_(nullptr), size_(0), cap_(0) {
+    if (s && s[0]) assign(s, strlen(s));
+  }
+
+  string(const char* s, size_type n) : data_(nullptr), size_(0), cap_(0) {
+    if (n > 0) assign(s, n);
+  }
+
+  string(size_type n, char c) : data_(nullptr), size_(0), cap_(0) {
+    if (n > 0) {
+      reserve(n);
+      memset(data_, static_cast<unsigned char>(c), n);
+      data_[n] = '\0';
+      size_ = n;
+    }
+  }
+
+  string(const string& o) : data_(nullptr), size_(0), cap_(0) {
+    if (o.size_ > 0) assign(o.data_, o.size_);
+  }
+
+  string(string&& o) noexcept : data_(o.data_), size_(o.size_), cap_(o.cap_) {
+    o.data_ = nullptr;
+    o.size_ = 0;
+    o.cap_ = 0;
+  }
+
+  ~string() {
+    if (data_) free(data_);
+  }
+
+  string& operator=(const string& o) {
+    if (this != &o) assign(o.data_ ? o.data_ : "", o.size_);
+    return *this;
+  }
+
+  string& operator=(string&& o) noexcept {
+    if (this != &o) {
+      if (data_) free(data_);
+      data_ = o.data_;
+      size_ = o.size_;
+      cap_ = o.cap_;
+      o.data_ = nullptr;
+      o.size_ = 0;
+      o.cap_ = 0;
+    }
+    return *this;
+  }
+
+  string& operator=(const char* s) {
+    if (!s || !s[0]) {
+      clear();
+      return *this;
+    }
+    return assign(s, strlen(s));
+  }
+
+  string& operator=(char c) { return assign(&c, 1); }
+
+  const char* c_str() const noexcept { return data_ ? data_ : ""; }
+  const char* data() const noexcept { return data_ ? data_ : ""; }
+  char* data() noexcept {
+    if (!data_) reserve(0);
+    return data_;
+  }
+  size_type size() const noexcept { return size_; }
+  size_type length() const noexcept { return size_; }
+  size_type capacity() const noexcept { return cap_; }
+  bool empty() const noexcept { return size_ == 0; }
+
+  iterator begin() noexcept { return data_; }
+  iterator end() noexcept { return data_ ? data_ + size_ : nullptr; }
+  const_iterator begin() const noexcept { return data_; }
+  const_iterator end() const noexcept { return data_ ? data_ + size_ : nullptr; }
+
+  char& operator[](size_type i) noexcept { return data_[i]; }
+  const char& operator[](size_type i) const noexcept { return c_str()[i]; }
+  char& front() noexcept { return data_[0]; }
+  const char& front() const noexcept { return c_str()[0]; }
+  char& back() noexcept { return data_[size_ - 1]; }
+  const char& back() const noexcept { return c_str()[size_ - 1]; }
+
+  void clear() noexcept {
+    size_ = 0;
+    if (data_) data_[0] = '\0';
+  }
+
+  void reserve(size_type newCap) {
+    if (data_ && newCap <= cap_) return;
+    const size_type allocCap = (newCap < 16) ? 16 : newCap;
+    char* p = static_cast<char*>(realloc(data_, allocCap + 1));
+    if (!p) abort();
+    data_ = p;
+    data_[size_] = '\0';
+    cap_ = allocCap;
+  }
+
+  void resize(size_type n, char c = '\0') {
+    if (n > size_) {
+      growFor(n);
+      memset(data_ + size_, static_cast<unsigned char>(c), n - size_);
+    }
+    size_ = n;
+    if (data_) data_[size_] = '\0';
+  }
+
+  string& assign(const char* s, size_type n) {
+    if (n == 0) {
+      clear();
+      return *this;
+    }
+    // Support aliasing (s pointing inside this->data_).
+    if (data_ && s >= data_ && s <= data_ + size_) {
+      const size_type off = static_cast<size_type>(s - data_);
+      memmove(data_, data_ + off, n);
+      size_ = n;
+      data_[n] = '\0';
+      return *this;
+    }
+    if (n > cap_) reserve(n);
+    memcpy(data_, s, n);
+    size_ = n;
+    data_[n] = '\0';
+    return *this;
+  }
+
+  string& append(const char* s, size_type n) {
+    if (n == 0) return *this;
+    // Handle self-append safely.
+    if (data_ && s >= data_ && s <= data_ + size_) {
+      const size_type off = static_cast<size_type>(s - data_);
+      growFor(size_ + n);
+      memmove(data_ + size_, data_ + off, n);
+    } else {
+      growFor(size_ + n);
+      memcpy(data_ + size_, s, n);
+    }
+    size_ += n;
+    data_[size_] = '\0';
+    return *this;
+  }
+
+  string& append(const char* s) { return s ? append(s, strlen(s)) : *this; }
+  string& append(const string& o) { return append(o.c_str(), o.size_); }
+  string& append(size_type n, char c) {
+    if (n == 0) return *this;
+    growFor(size_ + n);
+    memset(data_ + size_, static_cast<unsigned char>(c), n);
+    size_ += n;
+    data_[size_] = '\0';
+    return *this;
+  }
+
+  void push_back(char c) {
+    growFor(size_ + 1);
+    data_[size_++] = c;
+    data_[size_] = '\0';
+  }
+
+  void pop_back() noexcept {
+    if (size_ > 0) data_[--size_] = '\0';
+  }
+
+  string& operator+=(const string& o) { return append(o); }
+  string& operator+=(const char* s) { return append(s); }
+  string& operator+=(char c) {
+    push_back(c);
+    return *this;
+  }
+
+  string& erase(size_type pos = 0, size_type count = npos) {
+    if (pos >= size_) return *this;
+    const size_type rem = size_ - pos;
+    const size_type del = (count == npos || count > rem) ? rem : count;
+    memmove(data_ + pos, data_ + pos + del, rem - del + 1);
+    size_ -= del;
+    return *this;
+  }
+
+  string& insert(size_type pos, const char* s, size_type n) {
+    if (pos > size_) pos = size_;
+    if (n == 0) return *this;
+    growFor(size_ + n);
+    memmove(data_ + pos + n, data_ + pos, size_ - pos + 1);
+    memcpy(data_ + pos, s, n);
+    size_ += n;
+    return *this;
+  }
+
+  string& insert(size_type pos, const char* s) { return s ? insert(pos, s, strlen(s)) : *this; }
+  string& insert(size_type pos, const string& o) { return insert(pos, o.c_str(), o.size_); }
+
+  string substr(size_type pos = 0, size_type count = npos) const {
+    if (pos >= size_) return string();
+    const size_type rem = size_ - pos;
+    return string(data_ + pos, (count == npos || count > rem) ? rem : count);
+  }
+
+  int compare(const char* s) const noexcept { return strcmp(c_str(), s ? s : ""); }
+  int compare(const string& o) const noexcept {
+    const size_type minLen = size_ < o.size_ ? size_ : o.size_;
+    const int r = minLen > 0 ? memcmp(c_str(), o.c_str(), minLen) : 0;
+    if (r != 0) return r;
+    return size_ < o.size_ ? -1 : (size_ > o.size_ ? 1 : 0);
+  }
+  int compare(size_type pos1, size_type count1, const char* s, size_type count2) const noexcept {
+    if (pos1 > size_) pos1 = size_;
+    const size_type rem = size_ - pos1;
+    const size_type rlen = count1 < rem ? count1 : rem;
+    const char* t = s ? s : "";
+    const size_type minLen = rlen < count2 ? rlen : count2;
+    const int r = minLen > 0 ? memcmp(c_str() + pos1, t, minLen) : 0;
+    if (r != 0) return r;
+    return rlen < count2 ? -1 : (rlen > count2 ? 1 : 0);
+  }
+  int compare(size_type pos1, size_type count1, const char* s) const noexcept {
+    return compare(pos1, count1, s, s ? strlen(s) : 0);
+  }
+  int compare(size_type pos1, size_type count1, const string& o) const noexcept {
+    return compare(pos1, count1, o.c_str(), o.size_);
+  }
+
+  size_type find(char c, size_type pos = 0) const noexcept {
+    if (pos >= size_) return npos;
+    const char* p = static_cast<const char*>(memchr(data_ + pos, static_cast<unsigned char>(c), size_ - pos));
+    return p ? static_cast<size_type>(p - data_) : npos;
+  }
+
+  size_type find(const char* s, size_type pos, size_type n) const noexcept {
+    if (!s) return npos;
+    if (n == 0) return pos <= size_ ? pos : npos;
+    if (pos >= size_ || n > size_ - pos) return npos;
+    const size_type last = size_ - n;
+    for (size_type i = pos; i <= last; ++i) {
+      if (data_[i] == s[0] && memcmp(data_ + i, s, n) == 0) return i;
+    }
+    return npos;
+  }
+
+  size_type find(const char* s, size_type pos = 0) const noexcept { return s ? find(s, pos, strlen(s)) : npos; }
+  size_type find(const string& o, size_type pos = 0) const noexcept { return find(o.c_str(), pos, o.size_); }
+
+  size_type rfind(char c, size_type pos = npos) const noexcept {
+    if (size_ == 0) return npos;
+    size_type i = (pos == npos || pos >= size_) ? size_ - 1 : pos;
+    for (;;) {
+      if (data_[i] == c) return i;
+      if (i == 0) return npos;
+      --i;
+    }
+  }
+
+  size_type rfind(const char* s, size_type pos = npos) const noexcept {
+    if (!s) return npos;
+    const size_type n = strlen(s);
+    if (n == 0) return pos < size_ ? pos : size_;
+    if (n > size_) return npos;
+    size_type i = (pos == npos || pos > size_ - n) ? (size_ - n) : pos;
+    for (;;) {
+      if (data_[i] == s[0] && memcmp(data_ + i, s, n) == 0) return i;
+      if (i == 0) return npos;
+      --i;
+    }
+  }
+
+  size_type find_first_not_of(char c, size_type pos = 0) const noexcept {
+    for (size_type i = pos; i < size_; ++i) {
+      if (data_[i] != c) return i;
+    }
+    return npos;
+  }
+
+  size_type find_first_not_of(const char* chars, size_type pos = 0) const noexcept {
+    if (!chars) return pos < size_ ? pos : npos;
+    for (size_type i = pos; i < size_; ++i) {
+      if (!strchr(chars, data_[i])) return i;
+    }
+    return npos;
+  }
+
+  size_type find_last_not_of(char c, size_type pos = npos) const noexcept {
+    if (size_ == 0) return npos;
+    size_type i = (pos == npos || pos >= size_) ? size_ - 1 : pos;
+    for (;;) {
+      if (data_[i] != c) return i;
+      if (i == 0) return npos;
+      --i;
+    }
+  }
+
+  size_type find_last_not_of(const char* chars, size_type pos = npos) const noexcept {
+    if (size_ == 0 || !chars) return npos;
+    size_type i = (pos == npos || pos >= size_) ? size_ - 1 : pos;
+    for (;;) {
+      if (!strchr(chars, data_[i])) return i;
+      if (i == 0) return npos;
+      --i;
+    }
+  }
+
+ private:
+  void growFor(size_type needed) {
+    if (data_ && needed <= cap_) return;
+    size_type next = cap_ ? cap_ * 2 : 16;
+    if (next < needed) next = needed;
+    reserve(next);
+  }
+
+  char* data_;
+  size_type size_;
+  size_type cap_;
+};
+
+inline bool operator==(const string& a, const string& b) noexcept {
+  return a.size() == b.size() && (a.empty() || memcmp(a.data(), b.data(), a.size()) == 0);
+}
+inline bool operator==(const string& a, const char* b) noexcept { return a.compare(b) == 0; }
+inline bool operator==(const char* a, const string& b) noexcept { return b.compare(a) == 0; }
+inline bool operator!=(const string& a, const string& b) noexcept { return !(a == b); }
+inline bool operator!=(const string& a, const char* b) noexcept { return !(a == b); }
+inline bool operator!=(const char* a, const string& b) noexcept { return !(a == b); }
+inline bool operator<(const string& a, const string& b) noexcept { return a.compare(b) < 0; }
+inline bool operator<(const string& a, const char* b) noexcept { return a.compare(b) < 0; }
+inline bool operator<(const char* a, const string& b) noexcept { return b.compare(a) > 0; }
+inline bool operator>(const string& a, const string& b) noexcept { return b < a; }
+inline bool operator<=(const string& a, const string& b) noexcept { return !(b < a); }
+inline bool operator>=(const string& a, const string& b) noexcept { return !(a < b); }
+
+inline string operator+(const string& a, const string& b) {
+  string out;
+  out.reserve(a.size() + b.size());
+  out.append(a);
+  out.append(b);
+  return out;
+}
+inline string operator+(const string& a, const char* b) {
+  string out;
+  const size_t bl = b ? strlen(b) : 0;
+  out.reserve(a.size() + bl);
+  out.append(a);
+  out.append(b, bl);
+  return out;
+}
+inline string operator+(const char* a, const string& b) {
+  string out;
+  const size_t al = a ? strlen(a) : 0;
+  out.reserve(al + b.size());
+  out.append(a, al);
+  out.append(b);
+  return out;
+}
+inline string operator+(const string& a, char c) {
+  string out;
+  out.reserve(a.size() + 1);
+  out.append(a);
+  out.push_back(c);
+  return out;
+}
+inline string operator+(char c, const string& b) {
+  string out;
+  out.reserve(b.size() + 1);
+  out.push_back(c);
+  out.append(b);
+  return out;
+}
+
+inline string to_string(int v) {
+  char buf[24];
+  const int n = snprintf(buf, sizeof(buf), "%d", v);
+  return n > 0 ? string(buf, static_cast<size_t>(n)) : string();
+}
+inline string to_string(unsigned v) {
+  char buf[24];
+  const int n = snprintf(buf, sizeof(buf), "%u", v);
+  return n > 0 ? string(buf, static_cast<size_t>(n)) : string();
+}
+inline string to_string(long v) {
+  char buf[24];
+  const int n = snprintf(buf, sizeof(buf), "%ld", v);
+  return n > 0 ? string(buf, static_cast<size_t>(n)) : string();
+}
+inline string to_string(unsigned long v) {
+  char buf[24];
+  const int n = snprintf(buf, sizeof(buf), "%lu", v);
+  return n > 0 ? string(buf, static_cast<size_t>(n)) : string();
+}
+inline string to_string(long long v) {
+  char buf[32];
+  const int n = snprintf(buf, sizeof(buf), "%lld", v);
+  return n > 0 ? string(buf, static_cast<size_t>(n)) : string();
+}
+inline string to_string(unsigned long long v) {
+  char buf[32];
+  const int n = snprintf(buf, sizeof(buf), "%llu", v);
+  return n > 0 ? string(buf, static_cast<size_t>(n)) : string();
+}
+
+}  // namespace std

@@ -1,0 +1,62 @@
+#pragma once
+#include <math.h>
+
+inline bool _xs_isfinite_f(float x) { return isfinite(x); }
+inline bool _xs_isfinite_d(double x) { return isfinite(x); }
+inline bool _xs_isnan_f(float x) { return isnan(x); }
+inline bool _xs_isnan_d(double x) { return isnan(x); }
+inline bool _xs_isinf_f(float x) { return isinf(x); }
+inline bool _xs_isinf_d(double x) { return isinf(x); }
+
+#ifdef isfinite
+#undef isfinite
+#endif
+#ifdef isnan
+#undef isnan
+#endif
+#ifdef isinf
+#undef isinf
+#endif
+
+namespace std {
+using ::acos;
+using ::acosf;
+using ::asin;
+using ::asinf;
+using ::atan;
+using ::atan2;
+using ::atan2f;
+using ::atanf;
+using ::ceil;
+using ::ceilf;
+using ::cos;
+using ::cosf;
+using ::exp;
+using ::expf;
+using ::fabs;
+using ::fabsf;
+using ::floor;
+using ::floorf;
+using ::fmod;
+using ::fmodf;
+using ::log;
+using ::logf;
+using ::pow;
+using ::powf;
+using ::round;
+using ::roundf;
+using ::sin;
+using ::sinf;
+using ::sqrt;
+using ::sqrtf;
+using ::tan;
+using ::tanf;
+
+inline float fabs(float x) { return ::fabsf(x); }
+inline bool isfinite(float x) { return _xs_isfinite_f(x); }
+inline bool isfinite(double x) { return _xs_isfinite_d(x); }
+inline bool isnan(float x) { return _xs_isnan_f(x); }
+inline bool isnan(double x) { return _xs_isnan_d(x); }
+inline bool isinf(float x) { return _xs_isinf_f(x); }
+inline bool isinf(double x) { return _xs_isinf_d(x); }
+}  // namespace std

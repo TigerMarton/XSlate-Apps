@@ -1,0 +1,37 @@
+#pragma once
+#include <stdlib.h>
+
+namespace std {
+using ::abort;
+using ::abs;
+using ::atof;
+using ::atoi;
+using ::atol;
+using ::atoll;
+using ::calloc;
+using ::div;
+using ::div_t;
+using ::exit;
+using ::free;
+using ::labs;
+using ::ldiv;
+using ::ldiv_t;
+using ::llabs;
+using ::malloc;
+using ::qsort;
+using ::rand;
+using ::realloc;
+using ::size_t;
+using ::srand;
+using ::strtod;
+using ::strtof;
+using ::strtol;
+using ::strtoll;
+using ::strtoul;
+using ::strtoull;
+
+inline long abs(long x) { return ::labs(x); }
+inline long long abs(long long x) { return ::llabs(x); }
+inline float abs(float x) { return x < 0.0f ? -x : x; }
+inline double abs(double x) { return x < 0.0 ? -x : x; }
+}  // namespace std
