@@ -42,7 +42,7 @@ OBJS=()
 "${RISCV}gcc" "${COMMON_FLAGS[@]}" -c "$SCRIPT_DIR/xslate_crt0.S" -o "$WORK_DIR/crt0.o"
 OBJS+=("$WORK_DIR/crt0.o")
 
-"${RISCV}g++" "${COMMON_FLAGS[@]}" -std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-use-cxa-atexit \
+"${RISCV}g++" "${COMMON_FLAGS[@]}" -std=c++17 -nostdinc++ -fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-use-cxa-atexit \
   -isystem "$SCRIPT_DIR/dessen_cxx" -c "$SCRIPT_DIR/xslate_cxx_rt.cpp" -o "$WORK_DIR/cxx_rt.o"
 OBJS+=("$WORK_DIR/cxx_rt.o")
 
@@ -58,7 +58,7 @@ fi
 
 for src in "${CPP_SRCS[@]}"; do
   obj="$WORK_DIR/$(basename "$src").o"
-  "${RISCV}g++" "${COMMON_FLAGS[@]}" -std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-use-cxa-atexit \
+  "${RISCV}g++" "${COMMON_FLAGS[@]}" -std=c++17 -nostdinc++ -fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-use-cxa-atexit \
     -isystem "$SCRIPT_DIR/dessen_cxx" -c "$src" -o "$obj"
   OBJS+=("$obj")
 done
