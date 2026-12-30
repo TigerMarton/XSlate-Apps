@@ -105,6 +105,7 @@ def verify_wasm_imports(xapp_path: Path, permissions: list[str]) -> None:
 
 ROOT = Path(__file__).resolve().parent.parent
 SDK_BUILD = ROOT / "sdk" / "build_xapp.sh"
+SDK_BUILD_DESSEN = ROOT / "sdk" / "build_dessen_native.sh"
 DIST = ROOT / "dist"
 REPO = os.environ.get("XSLATE_APPS_REPO", "glintux/XSlate-Apps")
 RELEASE_TAG = os.environ.get("XSLATE_APPS_TAG", "store-v1")
@@ -144,6 +145,14 @@ for folder_name, expected_cat in (("games", "game"), ("apps", "app"), ("plugins"
         out_path = DIST / out_name
         if expected_cat == "plugin":
             build_plugin_zip(app_dir, out_path)
+        elif m.get("runtime") == "dessen":
+            tmp_dvm = DIST / f"{pkg_id}-{ver}.dvm"
+            subprocess.run([str(SDK_BUILD_DESSEN), str(app_dir), str(tmp_dvm), str(out_path)], check=True)
+            with zipfile.ZipFile(out_path) as zf:
+                dvm = zf.read("app.dvm")
+            if dvm[:4] != b"DSN1":
+                raise RuntimeError(f"{out_path.name}: app.dvm missing DSN1 magic")
+            tmp_dvm.unlink(missing_ok=True)
         else:
             subprocess.run([str(SDK_BUILD), str(app_dir), str(out_path)], check=True)
             verify_wasm_imports(out_path, m.get("permissions", []))
@@ -172,6 +181,10 @@ for folder_name, expected_cat in (("games", "game"), ("apps", "app"), ("plugins"
             "download_url": f"https://github.com/{REPO}/releases/download/{RELEASE_TAG}/{out_name}",
             "icon_b64": icon_b64,
         }
+        if m.get("runtime"):
+            entry["runtime"] = m["runtime"]
+        if m.get("requires"):
+            entry["requires"] = m["requires"]
         if m.get("recommended_plugins"):
             entry["recommended_plugins"] = m["recommended_plugins"]
         packages.append(entry)
