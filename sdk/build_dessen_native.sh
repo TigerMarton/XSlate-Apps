@@ -10,11 +10,59 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$(cd "$1" && pwd)"
 OUT_DVM="$2"
 OUT_XAPP="${3:-}"
-DESSEN_SDK="${DESSEN_SDK:-/home/david/dessen/sdk}"
-RISCV="${RISCV:-/home/david/.platformio/packages/toolchain-riscv32-esp/bin/riscv32-esp-elf-}"
-PICOLIBC_INC="${PICOLIBC_INC:-/home/david/.platformio/packages/toolchain-riscv32-esp/picolibc/riscv32-esp-elf/include}"
-PICOLIBC_LIB="${PICOLIBC_LIB:-/home/david/.platformio/packages/toolchain-riscv32-esp/picolibc/riscv32-esp-elf/lib/rv32imc_zicsr_zifencei/ilp32/no-rtti}"
-LIBGCC_PATH="$("${RISCV}gcc" -march=rv32imc_zicsr_zifencei -mabi=ilp32 -fno-rtti -print-libgcc-file-name)"
+DESSEN_SDK="${DESSEN_SDK:-$SCRIPT_DIR/dessen_sdk}"
+if [ ! -f "$DESSEN_SDK/dessen.h" ]; then
+  echo "Error: dessen.h not found in DESSEN_SDK=$DESSEN_SDK" >&2
+  exit 1
+fi
+
+if [ -z "${RISCV:-}" ]; then
+  if command -v riscv64-unknown-elf-gcc >/dev/null 2>&1; then
+    RISCV="riscv64-unknown-elf-"
+    MARCH="${MARCH:-rv32imc}"
+    LIBGCC_MARCH="${LIBGCC_MARCH:-rv32im}"
+    PICOLIBC_INC="${PICOLIBC_INC:-/usr/lib/picolibc/riscv64-unknown-elf/include}"
+    if [ -z "${PICOLIBC_LIB:-}" ]; then
+      for cand in \
+        /usr/lib/picolibc/riscv64-unknown-elf/lib/rv32imc/ilp32 \
+        /usr/lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32 \
+        /usr/lib/picolibc/riscv64-unknown-elf/lib/rv32imac/ilp32; do
+        if [ -d "$cand" ]; then
+          PICOLIBC_LIB="$cand"
+          break
+        fi
+      done
+    fi
+  elif [ -x "$HOME/.platformio/packages/toolchain-riscv32-esp/bin/riscv32-esp-elf-gcc" ]; then
+    RISCV="$HOME/.platformio/packages/toolchain-riscv32-esp/bin/riscv32-esp-elf-"
+    MARCH="${MARCH:-rv32imc_zicsr_zifencei}"
+    LIBGCC_MARCH="${LIBGCC_MARCH:-rv32imc_zicsr_zifencei}"
+    PICOLIBC_INC="${PICOLIBC_INC:-$HOME/.platformio/packages/toolchain-riscv32-esp/picolibc/riscv32-esp-elf/include}"
+    PICOLIBC_LIB="${PICOLIBC_LIB:-$HOME/.platformio/packages/toolchain-riscv32-esp/picolibc/riscv32-esp-elf/lib/rv32imc_zicsr_zifencei/ilp32/no-rtti}"
+  else
+    echo "Error: No RISC-V toolchain found. Install gcc-riscv64-unknown-elf and picolibc-riscv64-unknown-elf, or set RISCV." >&2
+    exit 1
+  fi
+else
+  MARCH="${MARCH:-rv32imc}"
+  LIBGCC_MARCH="${LIBGCC_MARCH:-$MARCH}"
+  PICOLIBC_INC="${PICOLIBC_INC:-/usr/lib/picolibc/riscv64-unknown-elf/include}"
+  PICOLIBC_LIB="${PICOLIBC_LIB:-/usr/lib/picolibc/riscv64-unknown-elf/lib/rv32im/ilp32}"
+fi
+
+if [ ! -d "${PICOLIBC_LIB:-}" ]; then
+  echo "Error: picolibc lib directory not found: ${PICOLIBC_LIB:-<unset>}" >&2
+  exit 1
+fi
+
+if [[ "$RISCV" == *riscv32-esp-elf* ]]; then
+  LIBGCC_PATH="$("${RISCV}gcc" -march="$LIBGCC_MARCH" -mabi=ilp32 -fno-rtti -print-libgcc-file-name)"
+else
+  LIBGCC_PATH="$("${RISCV}gcc" -march="$LIBGCC_MARCH" -mabi=ilp32 -print-libgcc-file-name)"
+fi
+if [ ! -f "$LIBGCC_PATH" ]; then
+  LIBGCC_PATH="$("${RISCV}gcc" -march="$MARCH" -mabi=ilp32 -print-libgcc-file-name)"
+fi
 
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
@@ -23,7 +71,7 @@ MEM_KB="$(python3 -c 'import json,sys; print(max(64, int(json.load(open(sys.argv
 MEM_BYTES=$(( MEM_KB * 1024 ))
 
 COMMON_FLAGS=(
-  -march=rv32imc_zicsr_zifencei
+  -march="$MARCH"
   -mabi=ilp32
   -Os
   -ffunction-sections
@@ -69,7 +117,7 @@ for src in "${C_SRCS[@]}"; do
   OBJS+=("$obj")
 done
 
-"${RISCV}gcc" -march=rv32imc_zicsr_zifencei -mabi=ilp32 -nostdlib -mno-relax \
+"${RISCV}gcc" -march="$MARCH" -mabi=ilp32 -nostdlib -mno-relax \
   -T "$SCRIPT_DIR/xslate_app.ld" \
   -Wl,--gc-sections \
   -Wl,--no-warn-rwx-segments \
