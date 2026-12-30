@@ -1,0 +1,20 @@
+#pragma once
+#include <mutex>
+
+namespace std {
+
+class condition_variable {
+ public:
+  constexpr condition_variable() noexcept = default;
+  condition_variable(const condition_variable&) = delete;
+  condition_variable& operator=(const condition_variable&) = delete;
+  void notify_one() noexcept {}
+  void notify_all() noexcept {}
+  void wait(unique_lock<mutex>&) noexcept {}
+  template <class Predicate>
+  void wait(unique_lock<mutex>&, Predicate pred) {
+    (void)pred();
+  }
+};
+
+}  // namespace std

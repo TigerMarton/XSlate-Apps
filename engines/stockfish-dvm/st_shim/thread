@@ -1,0 +1,26 @@
+#pragma once
+#include <cstddef>
+
+namespace std {
+
+class thread {
+ public:
+  thread() noexcept = default;
+  template <class Fn, class... Args>
+  explicit thread(Fn&&, Args&&...) {}
+  thread(const thread&) = delete;
+  thread(thread&&) noexcept = default;
+  thread& operator=(const thread&) = delete;
+  thread& operator=(thread&&) noexcept = default;
+  ~thread() = default;
+  bool joinable() const noexcept { return false; }
+  void join() {}
+  void detach() {}
+  static unsigned hardware_concurrency() noexcept { return 1; }
+};
+
+namespace this_thread {
+inline void yield() noexcept {}
+}  // namespace this_thread
+
+}  // namespace std

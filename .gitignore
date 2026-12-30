@@ -1,4 +1,5 @@
 dist/
+.cache/
 *.wasm
 *.xapp
 __pycache__/
