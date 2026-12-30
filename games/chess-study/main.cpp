@@ -29,7 +29,7 @@ constexpr int kMaxLichessGames = 20;
 constexpr int kMaxLichessChallenges = 10;
 constexpr int kMaxQueuedMoves = 32;
 constexpr uint32_t kSf11ArenaKb = 3072;
-constexpr uint32_t kWorkerStepBudget = 200000;
+constexpr uint32_t kWorkerStepBudget = 500000;
 constexpr uint32_t kRefreshFullEvery = 10;
 
 constexpr char kDefaultPacksManifestUrl[] =
@@ -367,6 +367,14 @@ static void drawTextBox(int x, int y, int w, int h, const char* s, int font, int
   dsn_text_box(x, y, w, h, s, slen(s), font, align, maxLines, flags);
 }
 
+static void drawBusyBanner(const char* msg) {
+  if (!msg || !*msg) return;
+  dsn_fill(0, gH - 42, gW, 42, DSN_BLACK);
+  drawTextBox(8, gH - 40, gW - 16, 38, msg, DSN_FONT_SMALL, DSN_ALIGN_CENTER, 1,
+              DSN_TEXT_INVERTED | DSN_TEXT_BOLD);
+  refreshFast();
+}
+
 static void drawHeader(const char* title, const char* rightBadge = nullptr) {
   dsn_fill(0, 0, gW, gHeaderH, DSN_WHITE);
   dsn_fill(0, gHeaderH - 2, gW, 2, DSN_BLACK);
@@ -595,6 +603,7 @@ static bool ensureWorker() {
   if (dsn_xs_fs_size(gPathBuf, pathLen) <= 0) return false;
 
   const uint32_t arenaKb = gPacks.items[idx].arenaKb ? gPacks.items[idx].arenaKb : kSf11ArenaKb;
+  drawBusyBanner("Loading Stockfish 11...");
   int rc = dsn_xs_worker_open(gPathBuf, pathLen, arenaKb);
   if (rc < 0) {
     logMsg("sf11 open failed");
@@ -611,13 +620,15 @@ static bool ensureWorker() {
 
   uint32_t t0 = dsn_xs_millis();
   while (!gUci.gotUciOk) {
-    int n = dsn_xs_worker_step(kWorkerStepBudget, gScratch, 512);
-    if (n < 0) {
-      closeWorker();
-      return false;
+    for (int burst = 0; burst < 4 && !gUci.gotUciOk; ++burst) {
+      int n = dsn_xs_worker_step(kWorkerStepBudget, gScratch, 512);
+      if (n < 0) {
+        closeWorker();
+        return false;
+      }
+      if (n > 0) gUci.feed((const char*)gScratch, n, cs::kStartFen);
     }
-    if (n > 0) gUci.feed((const char*)gScratch, n, cs::kStartFen);
-    if (dsn_xs_millis() - t0 > 15000u) {
+    if (dsn_xs_millis() - t0 > 20000u) {
       closeWorker();
       return false;
     }
@@ -628,19 +639,21 @@ static bool ensureWorker() {
     }
   }
 
-  if (!sendWorkerLine("setoption name Hash value 1\nsetoption name MultiPV value 3\nisready\n")) {
+  if (!sendWorkerLine("setoption name Hash value 1\nsetoption name MultiPV value 1\nisready\n")) {
     closeWorker();
     return false;
   }
   t0 = dsn_xs_millis();
   while (!gUci.gotReadyOk) {
-    int n = dsn_xs_worker_step(kWorkerStepBudget, gScratch, 512);
-    if (n < 0) {
-      closeWorker();
-      return false;
+    for (int burst = 0; burst < 4 && !gUci.gotReadyOk; ++burst) {
+      int n = dsn_xs_worker_step(kWorkerStepBudget, gScratch, 512);
+      if (n < 0) {
+        closeWorker();
+        return false;
+      }
+      if (n > 0) gUci.feed((const char*)gScratch, n, cs::kStartFen);
     }
-    if (n > 0) gUci.feed((const char*)gScratch, n, cs::kStartFen);
-    if (dsn_xs_millis() - t0 > 10000u) {
+    if (dsn_xs_millis() - t0 > 12000u) {
       closeWorker();
       return false;
     }
@@ -653,6 +666,7 @@ static bool ensureWorker() {
 static bool runWorkerSearch(const char* fen, int depth, int movetimeMs, int multiPv, cs::SearchResult& out,
                             bool drawProgress = true) {
   if (!ensureWorker()) return false;
+  if (drawProgress) drawBusyBanner("Analyzing with SF11... (Back=Stop)");
   char cmd[220];
   snprintf(cmd, sizeof(cmd), "setoption name MultiPV value %d\nposition fen %s\n", multiPv, fen);
   if (!sendWorkerLine(cmd)) {
@@ -672,29 +686,31 @@ static bool runWorkerSearch(const char* fen, int depth, int movetimeMs, int mult
 
   bool cancelled = false;
   uint32_t cancelAt = 0;
-  uint32_t lastDraw = dsn_xs_millis();
-  uint32_t t0 = lastDraw;
-  const uint32_t hardLimit = (uint32_t)(movetimeMs > 0 ? movetimeMs + 6000 : 25000);
+  uint32_t t0 = dsn_xs_millis();
+  uint32_t lastDraw = t0;
+  int lastDepth = 0;
+  const uint32_t hardLimit = (uint32_t)(movetimeMs > 0 ? movetimeMs + 2500 : 12000);
 
   while (!gUci.gotBestMove) {
-    int n = dsn_xs_worker_step(kWorkerStepBudget, gScratch, 512);
-    if (n < 0) {
-      closeWorker();
-      return false;
+    for (int burst = 0; burst < 4 && !gUci.gotBestMove; ++burst) {
+      int n = dsn_xs_worker_step(kWorkerStepBudget, gScratch, 512);
+      if (n < 0) {
+        closeWorker();
+        return false;
+      }
+      if (n > 0) gUci.feed((const char*)gScratch, n, fen);
     }
-    if (n > 0) gUci.feed((const char*)gScratch, n, fen);
 
     uint32_t now = dsn_xs_millis();
-    if (drawProgress && (now - lastDraw >= 450u)) {
-      lastDraw = now;
+    const int curDepth = (int)gUci.result.pvs[0].depth;
+    if (drawProgress && curDepth > lastDepth && (now - lastDraw >= 2500u)) {
+      lastDepth = curDepth;
       char evStr[20];
       formatEval(gUci.result.pvs[0].scoreCp, gUci.result.pvs[0].mateIn, evStr);
       char msg[64];
-      snprintf(msg, sizeof(msg), "SF11 d%d  %s  (Back=Stop)", (int)gUci.result.pvs[0].depth, evStr);
-      dsn_fill(0, gH - 42, gW, 42, DSN_WHITE);
-      dsn_fill(0, gH - 42, gW, 2, DSN_BLACK);
-      drawTextBox(8, gH - 40, gW - 16, 38, msg, DSN_FONT_SMALL, DSN_ALIGN_CENTER, 1, DSN_TEXT_BOLD);
-      refreshFast();
+      snprintf(msg, sizeof(msg), "SF11 d%d  %s  (Back=Stop)", curDepth, evStr);
+      drawBusyBanner(msg);
+      lastDraw = dsn_xs_millis();  // measure AFTER e-ink refresh completes
     }
 
     unsigned ev = dsn_xs_wait_event_timeout(0);
@@ -965,11 +981,13 @@ static void runAiReply() {
   if (gSettings.useSf11 && hasSf11Installed()) {
     char fen[96];
     gBoard.toFen(fen, sizeof(fen));
-    const int d = gSettings.aiLevel <= 2 ? 2 : (gSettings.aiLevel <= 4 ? 4 : (gSettings.aiLevel <= 6 ? 6 : 8));
-    const int mt = gSettings.aiLevel <= 4 ? 800 : 2000;
-    usedSf = runWorkerSearch(fen, d, mt, 1, sr, true);
+    const int d = gSettings.aiLevel <= 2 ? 2 : (gSettings.aiLevel <= 4 ? 3 : (gSettings.aiLevel <= 6 ? 4 : 5));
+    const int mt = gSettings.aiLevel <= 4 ? 1200 : 2200;
+    if (gWorkerReady) drawBusyBanner("SF11 thinking...");
+    usedSf = runWorkerSearch(fen, d, mt, 1, sr, false);
   }
   if (!usedSf) {
+    drawBusyBanner("Thinking...");
     uint32_t seed = dsn_random() ^ dsn_xs_millis();
     sr = gEngine.searchLevel(gBoard, gSettings.aiLevel, seed);
   }
@@ -996,12 +1014,14 @@ static void runCoachHint(bool forceSf11) {
   char fen[96];
   gBoard.toFen(fen, sizeof(fen));
   if ((forceSf11 || gSettings.useSf11) && hasSf11Installed()) {
-    gotSf = runWorkerSearch(fen, 10, 3500, 3, sr, true);
+    gotSf = runWorkerSearch(fen, 6, 4000, 1, sr, true);
   }
   if (!gotSf) {
+    drawBusyBanner("Thinking...");
     cs::SearchOptions opts;
-    opts.maxDepth = 4;
-    opts.multiPv = 3;
+    opts.maxDepth = 3;
+    opts.maxNodes = 4000;
+    opts.multiPv = 1;
     opts.skillLevel = 8;
     sr = gEngine.search(gBoard, opts);
   }
@@ -1028,8 +1048,10 @@ static bool tutorCheckMove(cs::Move userMove) {
   if (!gSettings.activeTutor || isFairPlayLocked() || gMode == GameMode::LinkPlay || gMode == GameMode::Lichess) {
     return true;  // allow immediately
   }
+  drawBusyBanner("Checking move...");
   cs::SearchOptions opts;
-  opts.maxDepth = 3;
+  opts.maxDepth = 2;
+  opts.maxNodes = 1500;
   opts.multiPv = 1;
   opts.skillLevel = 8;
   cs::SearchResult before = gEngine.search(gBoard, opts);
@@ -1168,12 +1190,11 @@ static void runReviewScan(bool useSf11) {
   int prevEvalWhite = 20;
 
   for (int i = 0; i < gGame.plyCount; ++i) {
-    char msg[64];
-    snprintf(msg, sizeof(msg), "%s scan %d/%d (Back=Stop)", useSf11 ? "SF11" : "Fast", i + 1, gGame.plyCount);
-    dsn_fill(0, gH - 42, gW, 42, DSN_WHITE);
-    dsn_fill(0, gH - 42, gW, 2, DSN_BLACK);
-    drawTextBox(8, gH - 40, gW - 16, 38, msg, DSN_FONT_SMALL, DSN_ALIGN_CENTER, 1, DSN_TEXT_BOLD);
-    refreshFast();
+    if (i == 0 || (i % 4) == 0 || i + 1 == gGame.plyCount) {
+      char msg[64];
+      snprintf(msg, sizeof(msg), "%s scan %d/%d (Back=Stop)", useSf11 ? "SF11" : "Fast", i + 1, gGame.plyCount);
+      drawBusyBanner(msg);
+    }
 
     unsigned ev = dsn_xs_wait_event_timeout(0);
     if (DSN_EV_TYPE(ev) == DSN_EV_BACK) {
@@ -1186,11 +1207,12 @@ static void runReviewScan(bool useSf11) {
     if (useSf11 && hasSf11Installed()) {
       char fen[96];
       b.toFen(fen, sizeof(fen));
-      ok = runWorkerSearch(fen, 8, 1200, 1, sr, false);
+      ok = runWorkerSearch(fen, 5, 800, 1, sr, false);
     }
     if (!ok) {
       cs::SearchOptions opts;
-      opts.maxDepth = 3;
+      opts.maxDepth = 2;
+      opts.maxNodes = 1500;
       opts.multiPv = 1;
       opts.skillLevel = 8;
       sr = gEngine.search(b, opts);
@@ -1205,7 +1227,8 @@ static void runReviewScan(bool useSf11) {
     cs::SearchResult afterSr{};
     if (!useSf11 || i + 1 == gGame.plyCount) {
       cs::SearchOptions opts;
-      opts.maxDepth = 2;
+      opts.maxDepth = 1;
+      opts.maxNodes = 400;
       opts.multiPv = 1;
       afterSr = gEngine.search(b, opts);
       evalAfterWhite = (b.side == cs::WHITE) ? afterSr.pvs[0].scoreCp : -afterSr.pvs[0].scoreCp;
@@ -2063,6 +2086,7 @@ static void handleBoardTap(int px, int py) {
   if (!tutorCheckMove(m)) return;
   commitMove(m);
   if (gMode == GameMode::OfflineAi && !gGameOver) {
+    scopy(gStatusLine2, sizeof(gStatusLine2), "AI thinking...");
     renderGameBoard();
     refreshFast();
     runAiReply();

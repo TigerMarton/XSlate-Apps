@@ -579,12 +579,12 @@ SearchResult BuiltInEngine::search(ChessBoard& board, const SearchOptions& opts)
 SearchResult BuiltInEngine::searchLevel(ChessBoard& board, int level, uint32_t rngSeed,
                                         bool (*shouldStop)(void*), void* stopCtx) {
   static constexpr uint8_t kDepthByLevel[8] = {1, 1, 2, 2, 3, 3, 4, 5};
-  static constexpr uint32_t kNodesByLevel[8] = {400, 1000, 2500, 6000, 14000, 28000, 55000, 95000};
+  static constexpr uint32_t kNodesByLevel[8] = {300, 700, 1400, 2800, 6000, 12000, 22000, 40000};
   const int idx = clampInt(level, 1, 8) - 1;
   SearchOptions opts;
   opts.maxDepth = kDepthByLevel[idx];
   opts.maxNodes = kNodesByLevel[idx];
-  opts.multiPv = (level < 8) ? 3 : 1;
+  opts.multiPv = (level <= 6) ? 2 : 1;
   opts.skillLevel = static_cast<uint8_t>(idx + 1);
   opts.rngSeed = rngSeed;
   opts.shouldStop = shouldStop;

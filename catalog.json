@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-30T13:49:36Z",
+  "updated_at": "2026-12-30T15:18:49Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -51,7 +51,7 @@
       "name": "Chess Study (Exp)",
       "category": "game",
       "subcategory": "board",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "abi": 1,
       "min_firmware": "2.5.0",
       "author": "XSlate Team",
@@ -66,9 +66,9 @@
         "nearby",
         "prevent_sleep"
       ],
-      "size_bytes": 49255,
-      "sha256": "8e75db9a086d1410b0dfd355f4cd10df4e358816c8242959e7cf23aed9e7651f",
-      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/chess-study-1.0.0.xapp",
+      "size_bytes": 49422,
+      "sha256": "5036982503e0a1f0837e37f4fab94f0b9e83fd7749e46dda6826085e64ae38b7",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/chess-study-1.0.1.xapp",
       "icon_b64": "////////////+M////AP///gB///zAP//4AB//8AAP/+BAh//BwEP/g8Bh/4fAYf+PgOH//wHB//4Bwf/8A4P/+AcH//AOD//wHA//4AAf/+AAP//AAD//wAB//4AAf/8AAD//AAA//gAAH/4AAB/8AAAP/AAAD///////////8=",
       "runtime": "dessen",
       "requires": [
