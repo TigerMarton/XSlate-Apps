@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "packs": [
+    {
+      "id": "sf11-classic",
+      "name": "Stockfish 11 Classical (Exp)",
+      "kind": "engine",
+      "version": "11.0.0",
+      "filename": "sf11-classic.dvm",
+      "size_bytes": 460984,
+      "arena_kb": 3072,
+      "sha256": "442ce0735aec19d06c2be28b82114fa3b9427809b38e3ebd6c70dd22fa1927cb",
+      "license": "GPL-3.0",
+      "url": "https://github.com/glintux/XSlate-Apps/releases/download/chess-study-packs-v1/sf11-classic.dvm"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-29T19:18:10Z",
+  "updated_at": "2026-12-30T13:49:36Z",
   "catalog_name": "XSlate Official Store",
   "categories": [
     {
@@ -45,6 +45,35 @@
       "sha256": "8a752df8367f55d421a2cb3a168ebb8ef8dd624018a42b1f17c86cd0b0e03e42",
       "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/battleship-2.0.0.xapp",
       "icon_b64": "/////////////n////5////+f///gAH//gAAf/wAAD/8//8/+P//H/j//x/4//8f+P5/H/j4Hx/4wAMf+AAAH/gOcB/wPnwP4P5/B+P+f8fn///n4///x+P//8fj///H8///z/Hz/4/4gP4HyAB4A8AeAPPgfwH/+P/P//////8="
+    },
+    {
+      "id": "chess-study",
+      "name": "Chess Study (Exp)",
+      "category": "game",
+      "subcategory": "board",
+      "version": "1.0.0",
+      "abi": 1,
+      "min_firmware": "2.5.0",
+      "author": "XSlate Team",
+      "summary": "[Experimental] Lichess-compatible offline chess trainer: built-in engine, plain-English move coach, Active Tutor, CC0 puzzle packs, LinkPlay, battery-friendly slow play, and optional downloadable Stockfish 11 Classical engine.",
+      "controls": [
+        "touch",
+        "buttons"
+      ],
+      "permissions": [
+        "storage",
+        "network",
+        "nearby",
+        "prevent_sleep"
+      ],
+      "size_bytes": 49255,
+      "sha256": "8e75db9a086d1410b0dfd355f4cd10df4e358816c8242959e7cf23aed9e7651f",
+      "download_url": "https://github.com/glintux/XSlate-Apps/releases/download/store-v1/chess-study-1.0.0.xapp",
+      "icon_b64": "////////////+M////AP///gB///zAP//4AB//8AAP/+BAh//BwEP/g8Bh/4fAYf+PgOH//wHB//4Bwf/8A4P/+AcH//AOD//wHA//4AAf/+AAP//AAD//wAB//4AAf/8AAD//AAA//gAAH/4AAB/8AAAP/AAAD///////////8=",
+      "runtime": "dessen",
+      "requires": [
+        "psram"
+      ]
     },
     {
       "id": "connect-four",
