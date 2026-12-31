@@ -36,6 +36,7 @@ void present() {
     case View::Year: drawYear(); break;
     case View::Week: drawWeek(); break;
     case View::Feeds: drawFeeds(); break;
+    case View::MoveDay: drawMoveDay(); break;
   }
   // Everything is a fast update, so moving around stays quick. Ghosting is cleaned up with one half
   // refresh: at the next change of screen once 30 fast updates have piled up, or after 60 at the latest.

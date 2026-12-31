@@ -45,6 +45,7 @@ enum class View : uint8_t {
   Year,        // 3x4 12-month overview
   Week,        // 7-day schedule view
   Feeds,       // Google/iCloud private .ics feed sync
+  MoveDay,     // pick the day the ticked items of a day move to
 };
 
 enum class Act : uint8_t {
@@ -93,6 +94,7 @@ enum class Act : uint8_t {
   Backup,
   Restore,
   RestoreYes,
+  RestoreMerge,
   RestoreNo,
   ToggleTask,
   StopRepeat,
@@ -101,6 +103,8 @@ enum class Act : uint8_t {
   NewList,
   EditList,
   ListName,
+  ListUp,
+  ListDown,
   PickMonth,
   PickYearStep,
   OpenPicker,
@@ -115,6 +119,9 @@ enum class Act : uint8_t {
   AgendaPos,
   EditNick,
   FindAgain,
+  SearchKind,  // Find: All / Events / Tasks
+  SearchWhen,  // Find: Any time / Upcoming / Past
+  SearchList,  // Find: which task list
   CancelNearby,
   OpenMulti,
   MultiCal,    // from the menu: events and tasks from the calendar
@@ -138,6 +145,20 @@ enum class Act : uint8_t {
   SelYes,
   SelNo,
   SelExit,
+  SelMove,     // Tasks select mode: move the ticked tasks to another list
+  SelMoveTo,   // ... to this list (value = list index)
+  DayEnter,    // Day: select-multiple mode
+  DayExit,
+  DayEv,       // tick an event (value = event index)
+  DayTask,     // tick a task (value = task index)
+  DayAll,
+  DayDone,
+  DayOpen,
+  DayDel,
+  DayYes,
+  DayNo,
+  DayMove,     // choose the day to move the ticked items to
+  DayHere,     // move them to the day shown
   CalGrid,
   HeadLine,
   OpenYear,

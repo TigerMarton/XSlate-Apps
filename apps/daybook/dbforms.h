@@ -161,6 +161,21 @@ inline void drawTaskForm() {
 inline void drawListForm() {
   int y = header(S.listEdit >= 0 ? "Edit list" : "New list");
   valueRow(y, "NAME", S.ldraft.name.empty() ? std::string("tap to type") : show(S.ldraft.name), Act::ListName, 0);
+  if (S.listEdit >= 0 && S.lists.size() > 1 && !S.confirmDelete) {  // change the order of the lists
+    const size_t at = static_cast<size_t>(S.listEdit);
+    const int gap = 8;
+    const int bw = (S.W - 2 * S.M - gap) / 2;
+    const int by = y + S.RH + 16;
+    text(kT, S.M, by, S.W - 2 * S.M, 28, "Position " + std::to_string(at + 1) + " of " + std::to_string(S.lists.size()), 1);
+    if (at > 0 && at + 1 < S.lists.size()) {
+      button(S.M, by + 34, bw, S.BH, "Move up", Act::ListUp);
+      button(S.M + bw + gap, by + 34, bw, S.BH, "Move down", Act::ListDown);
+    } else if (at > 0) {
+      button(S.M, by + 34, S.W - 2 * S.M, S.BH, "Move up", Act::ListUp);
+    } else {
+      button(S.M, by + 34, S.W - 2 * S.M, S.BH, "Move down", Act::ListDown);
+    }
+  }
   const bool canDelete = S.listEdit >= 0 && static_cast<size_t>(S.listEdit) < S.lists.size() &&
                          S.lists[static_cast<size_t>(S.listEdit)].id != cal::kMainList;
   if (S.confirmDelete) {

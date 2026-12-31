@@ -618,6 +618,38 @@ inline void selExit() {
   g_selAsk = 0;
 }
 
+// Select mode in a day: tick events and tasks, then mark tasks done / not done, delete, or move to another day.
+inline bool g_dayMode = false;
+inline std::vector<uint32_t> g_dEv;    // event ids
+inline std::vector<uint32_t> g_dTask;  // task ids
+inline int g_dayAsk = 0;               // 1: delete the ticked ones?
+inline cal::Day g_moveFrom = 0;        // the day the ticked items are on while the Move screen picks the new one
+
+inline bool dayEvOn(const int idx) {
+  return idx >= 0 && static_cast<size_t>(idx) < S.events.size() &&
+         std::find(g_dEv.begin(), g_dEv.end(), S.events[static_cast<size_t>(idx)].id) != g_dEv.end();
+}
+inline bool dayTaskOn(const int idx) {
+  return idx >= 0 && static_cast<size_t>(idx) < S.tasks.size() &&
+         std::find(g_dTask.begin(), g_dTask.end(), S.tasks[static_cast<size_t>(idx)].id) != g_dTask.end();
+}
+inline size_t dayTicked() { return g_dEv.size() + g_dTask.size(); }
+inline bool dayHasRepeat() {
+  for (const cal::Event& e : S.events) {
+    if (e.repeat != cal::Repeat::None && std::find(g_dEv.begin(), g_dEv.end(), e.id) != g_dEv.end()) return true;
+  }
+  return false;
+}
+inline void dayClear() {
+  g_dEv.clear();
+  g_dTask.clear();
+  g_dayAsk = 0;
+}
+inline void dayExit() {
+  g_dayMode = false;
+  dayClear();
+}
+
 
 inline bool hasInt(const std::vector<int>& v, const int x) { return std::find(v.begin(), v.end(), x) != v.end(); }
 inline void dropInt(std::vector<int>& v, const int x) { v.erase(std::remove(v.begin(), v.end(), x), v.end()); }
@@ -876,6 +908,7 @@ inline void loadBakInfo() {
   S.bakLs = static_cast<int>(cal::parseLists(t[2], ls));
 }
 
+
 // Returns "" on success, else the message to show.
 inline std::string backupNow() {
   if (g_loadFailed) return "Card read failed: no backup made";
@@ -915,6 +948,135 @@ inline std::string restoreNow() {
   refreshToday();
   pushSleepAgenda();
   return ok ? "" : "Card write failed";
+}
+
+// Merge: adds what the card backup has and the calendar lacks; nothing is removed or changed. An item that looks the
+// same (same title and day, same list) counts as already there. apply=false only counts what would be added.
+inline std::string mergeBackup(const bool apply, int& gotE, int& gotT, int& gotL, int& had, bool& full) {
+  gotE = gotT = gotL = had = 0;
+  full = false;
+  std::string t[3];
+  for (int i = 0; i < 3; i++) {
+    if (!readBak(i, t[i])) return "No usable backup";
+  }
+  std::vector<cal::Event> evs;
+  std::vector<cal::Task> tks;
+  std::vector<cal::TaskList> lss;
+  cal::parse(t[0], evs);
+  cal::parseTasks(t[1], tks);
+  cal::parseLists(t[2], lss);
+  size_t nEv = S.events.size(), nTk = S.tasks.size(), nLs = S.lists.size();
+  for (cal::Event e : evs) {
+    bool dup = false;
+    for (const cal::Event& o : S.events) {
+      if (o.title == e.title && o.start == e.start && o.end == e.end && o.allDay == e.allDay &&
+          (e.allDay || o.startMin == e.startMin) && o.repeat == e.repeat) {
+        dup = true;
+        break;
+      }
+    }
+    if (dup) {
+      ++had;
+      continue;
+    }
+    if (nEv >= cal::kMaxEvents) {
+      full = true;
+      break;
+    }
+    ++nEv;
+    ++gotE;
+    if (apply) {
+      e.id = cal::nextId(S.events);
+      S.events.push_back(e);
+    }
+  }
+  constexpr uint32_t kNewList = 0xFFFFFFFEu;  // preview only: a list this merge would create
+  std::vector<std::pair<uint32_t, uint32_t>> map;  // backup's list id -> ours
+  for (const cal::TaskList& l : lss) {
+    uint32_t mine = 0;
+    bool found = false;
+    for (const cal::TaskList& o : S.lists) {
+      if (sameText(o.name, l.name) || (l.id == cal::kMainList && o.id == cal::kMainList)) {
+        mine = o.id;
+        found = true;
+        break;
+      }
+    }
+    if (!found && nLs < cal::kMaxLists) {
+      ++nLs;
+      ++gotL;
+      found = true;
+      if (apply) {
+        cal::TaskList n;
+        n.id = cal::nextListId(S.lists);
+        n.name = l.name;
+        S.lists.push_back(n);
+        mine = n.id;
+      } else {
+        mine = kNewList;
+      }
+    }
+    if (found) map.emplace_back(l.id, mine);
+  }
+  const uint32_t firstList = S.lists.empty() ? cal::kMainList : S.lists[0].id;
+  for (cal::Task t2 : tks) {
+    uint32_t list = firstList;
+    for (const auto& m : map) {
+      if (m.first == t2.list) list = m.second;
+    }
+    bool dup = false;
+    if (list != kNewList) {
+      for (const cal::Task& o : S.tasks) {
+        if (o.list == list && o.title == t2.title && o.hasDue == t2.hasDue && (!t2.hasDue || o.due == t2.due)) {
+          dup = true;
+          break;
+        }
+      }
+    }
+    if (dup) {
+      ++had;
+      continue;
+    }
+    if (nTk >= cal::kMaxTasks) {
+      full = true;
+      break;
+    }
+    ++nTk;
+    ++gotT;
+    if (apply) {
+      t2.id = cal::nextTaskId(S.tasks);
+      t2.list = list;
+      S.tasks.push_back(t2);  // done / open as it was in the backup
+    }
+  }
+  if (!apply) return "";
+  bool ok = true;
+  if (gotE) ok = saveEvents() && ok;
+  if (gotT) ok = saveTasks() && ok;
+  if (gotL) ok = saveLists() && ok;
+  S.trash = Trash{};
+  pushSleepAgenda();
+  return ok ? "" : "Card write failed";
+}
+
+inline std::string mergeNow() {
+  int e = 0, k = 0, l = 0, had = 0;
+  bool full = false;
+  if (g_loadFailed) return "Card read failed: nothing merged";
+  const std::string err = mergeBackup(true, e, k, l, had, full);
+  if (!err.empty()) return err;
+  std::string msg = "Merged";
+  const auto part = [&msg](const int n, const char* one, const char* many) {
+    if (n == 0) return;
+    msg += (msg.size() > 6 ? ", +" : " +") + std::to_string(n) + " " + (n == 1 ? one : many);
+  };
+  part(e, "event", "events");
+  part(k, "task", "tasks");
+  part(l, "list", "lists");
+  if (msg.size() == 6) msg = "Nothing to add";
+  if (had) msg += " (" + std::to_string(had) + " already here)";
+  if (full) msg += ". Full: some skipped";
+  return msg;
 }
 
 }  // namespace app

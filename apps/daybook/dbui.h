@@ -25,7 +25,7 @@ struct Trash {
 struct Nearby;  // dblink.h
 
 // Shown in Settings. Keep equal to "version" in manifest.json (run_all.sh checks).
-constexpr const char* kVersion = "2.6.0";
+constexpr const char* kVersion = "2.6.7";
 
 struct St {
   int W = 480, H = 800;
@@ -70,6 +70,7 @@ struct St {
   bool confirmRestore = false;
   std::string bakWhen;  // when the card backup was made ("2026-12-18 14:05"); empty = no backup
   int bakEv = 0, bakTk = 0, bakLs = 0;  // what the card backup holds
+  int mergeEv = 0, mergeTk = 0, mergeLs = 0;  // what a merge of it would add
   int taskShown = -1;
   cal::Event draft;
   int editIndex = -1;
@@ -93,6 +94,9 @@ struct St {
   int lastDownX = 0, lastDownY = 0;
 
   std::string search;
+  int searchKind = 0;   // 0 all, 1 events, 2 tasks
+  int searchWhen = 0;   // 0 any time, 1 upcoming, 2 past
+  int searchList = -1;  // index into lists, -1 = all lists
   std::string message;
   Trash trash;
   View trashView = View::Month;
@@ -211,14 +215,14 @@ inline void addHit(const int x, const int y, const int w, const int h, const Act
 
 // A bordered button; `filled` inverts it. Acts on the press.
 inline void button(const int x, const int y, const int w, const int h, const char* label, const Act act,
-                   const int32_t value = 0, const bool filled = false) {
+                   const int32_t value = 0, const bool filled = false, const bool small = false) {
   if (filled) {
     rfill(x, y, w, h);
   } else {
     rbox(x, y, w, h);
   }
   const std::string l = label;
-  const int font = tw(kU, l) <= w - 14 ? kU : kT;
+  const int font = !small && tw(kU, l) <= w - 14 ? kU : kT;
   text(font, x + 4, y, w - 8, h, l, 1, filled ? false : true);
   addHit(x, y, w, h, act, value, true);
 }

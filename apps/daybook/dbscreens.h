@@ -8,6 +8,16 @@
 
 namespace app {
 
+// The "select several" symbol on the header band: two ticked lines, in white.
+inline void selectIcon(const int x, const int y) {
+  for (int r = 0; r < 3; ++r) {
+    const int yy = y + r * 15;
+    gfx_rounded_rect(x, yy, 13, 13, 2, 2, 0);
+    if (r < 2) tick(x, yy, 13, false);
+    gfx_fill_rect(x + 20, yy + 5, 28, 3, 0);
+  }
+}
+
 // ---- rows ---------------------------------------------------------------------------------
 
 struct Row {
@@ -91,7 +101,7 @@ inline std::string taskSub(const cal::Task& t, const bool withList) {
 }
 
 // `pick`: -1 normal row; 0, 1 (this showing) or 2 (every repeat) draws a small tick box for Send multiple.
-inline void drawEventRow(const Row& r, const int x0, const int y, const int w0, const int h, const bool opensDay = false, const int pick = -1) {
+inline void drawEventRow(const Row& r, const int x0, const int y, const int w0, const int h, const bool opensDay = false, const int pick = -1, const Act pickAct = Act::MultiEv) {
   if (r.idx < 0 || static_cast<size_t>(r.idx) >= S.events.size()) return;
   const cal::Event& e = S.events[static_cast<size_t>(r.idx)];
   int x = x0, w = w0;
@@ -118,7 +128,7 @@ inline void drawEventRow(const Row& r, const int x0, const int y, const int w0, 
   }
   if (!tag.empty()) text(kT, x + w - tagW + 4, y + (two ? 2 : 0), tagW, two ? 30 : h, tag, 2);
   if (pick >= 0) {
-    addHit(x0, y, w0, h, Act::MultiEv, evValue(r.idx, r.oStart));
+    addHit(x0, y, w0, h, pickAct, pickAct == Act::MultiEv ? evValue(r.idx, r.oStart) : r.idx);
   } else if (opensDay) {
     addHit(x, y, w, h, Act::OpenDay, r.day);
   } else {
@@ -159,7 +169,7 @@ inline void drawTaskRow(const Row& r, const int x, const int y, const int w, con
 }
 
 // Draws g_rows from page S.page inside [y0, y1); sets S.pages. Room for the pager is kept when there is more than one page.
-// `pick`: 0 plain, 1 tick boxes for Send multiple, 2 tick boxes of the task list's select mode.
+// `pick`: 0 plain, 1 tick boxes for Send multiple, 2 tick boxes of the task list's select mode, 3 of a day's select mode.
 inline void drawRows(const int y0, const int y1, const bool withList = false, const int pick = 0) {
   const auto paginate = [&](const int avail, std::vector<size_t>& starts) {
     starts.clear();
@@ -203,10 +213,15 @@ inline void drawRows(const int y0, const int y1, const bool withList = false, co
       text(kU, S.M + 50, y + 2, S.W - 2 * S.M - 60, r.h - 4, r.label, 0, false);
       addHit(S.M, y, S.W - 2 * S.M, r.h, Act::MultiList, r.idx);
     } else if (r.kind == 1) {
-      drawEventRow(r, S.M, y, S.W - 2 * S.M, r.h, false, pick == 1 ? multiEvState(r.idx, r.oStart) : -1);
+      int evPick = -1;
+      if (pick == 1) evPick = multiEvState(r.idx, r.oStart);
+      if (pick == 3) evPick = !dayEvOn(r.idx) ? 0 : (S.events[static_cast<size_t>(r.idx)].repeat != cal::Repeat::None ? 2 : 1);  // 2 = the whole series
+      drawEventRow(r, S.M, y, S.W - 2 * S.M, r.h, false, evPick, pick == 3 ? Act::DayEv : Act::MultiEv);
       if (sep) gfx_line(S.M + 8, y + r.h - 1, S.W - S.M - 8, y + r.h - 1, 1);
     } else {
-      drawTaskRow(r, S.M, y, S.W - 2 * S.M, r.h, withList, false, pick == 0 ? -1 : ((pick == 2 ? selOn(r.idx) : multiTaskOn(r.idx)) ? 1 : 0), pick == 2 ? Act::SelTask : Act::MultiTask);
+      const bool on = pick == 3 ? dayTaskOn(r.idx) : (pick == 2 ? selOn(r.idx) : multiTaskOn(r.idx));
+      drawTaskRow(r, S.M, y, S.W - 2 * S.M, r.h, withList, false, pick == 0 ? -1 : (on ? 1 : 0),
+                  pick == 3 ? Act::DayTask : (pick == 2 ? Act::SelTask : Act::MultiTask));
       if (sep) gfx_line(S.M + 8, y + r.h - 1, S.W - S.M - 8, y + r.h - 1, 1);
     }
     y += r.h;
@@ -328,20 +343,35 @@ inline void gridLines(const int gx, const int gy, const int cw, const int ch, co
   }
 }
 
-inline void drawMonth(const bool multi = false) {
-  const int barTop = multi ? multiBar(true) : homeBar();
+// The one-row bar of the Move screen: Cancel, and Move here once a day other than the old one is picked.
+inline int moveBar() {
+  const int gap = 8;
+  const int y2 = S.H - S.BH - S.M;
+  const int hw = (S.W - 2 * S.M - gap) / 2;
+  const bool ok = S.selected != g_moveFrom;
+  button(S.M, y2, hw, S.BH, "Cancel", Act::DayHere, 1);
+  button(S.M + hw + gap, y2, hw, S.BH, ok ? "Move here" : "Pick a day", Act::DayHere, 0, ok);
+  return y2 - gap;
+}
+
+inline void drawMonth(const bool multi = false, const bool move = false) {
+  const int barTop = move ? moveBar() : (multi ? multiBar(true) : homeBar());
   int y = S.TOP + 6;
   const int nh = 50;
-  button(S.M, y, 56, nh, "<", Act::PrevMonth);
-  button(S.W - S.M - 56, y, 56, nh, ">", Act::NextMonth);
+  // [<] [Yr] [ Month Year ] [Wk] [>]: the month and year sit in a box (a button: it opens the picker), with room
+  // for the longest name; the arrows are narrow.
+  const int ax = 34, sw = 52, g = 2;
+  button(S.M, y, ax, nh, "<", Act::PrevMonth);
+  button(S.W - S.M - ax, y, ax, nh, ">", Act::NextMonth);
+  const std::string title = std::string(kMonth[S.month - 1]) + " " + std::to_string(S.year);
   if (!multi) {
-    button(S.M + 60, y, 56, nh, "Yr", Act::OpenYear);
-    button(S.W - S.M - 116, y, 56, nh, "Wk", Act::OpenWeek);
-    text(kU, S.M + 120, y, S.W - 2 * S.M - 240, nh, std::string(kMonth[S.month - 1]) + " " + std::to_string(S.year), 1);
-    addHit(S.M + 120, y, S.W - 2 * S.M - 240, nh, Act::OpenPicker, 0);
+    button(S.M + ax + g, y, sw, nh, "Yr", Act::OpenYear);
+    button(S.W - S.M - ax - g - sw, y, sw, nh, "Wk", Act::OpenWeek);
+    const int tx = S.M + ax + g + sw + g;
+    button(tx, y, S.W - tx - (S.M + ax + g + sw + g), nh, title.c_str(), Act::OpenYear);
   } else {
-    text(kU, S.M + 62, y, S.W - 2 * S.M - 124, nh, std::string(kMonth[S.month - 1]) + " " + std::to_string(S.year), 1);
-    addHit(S.M + 62, y, S.W - 2 * S.M - 124, nh, Act::OpenPicker, 0);
+    const int tx = S.M + ax + g;
+    button(tx, y, S.W - tx - tx, nh, title.c_str(), Act::OpenPicker);
   }
   y += nh + 4;
   if (S.headLine) {  // a line between the month row and the calendar
@@ -397,6 +427,14 @@ inline void drawMonth(const bool multi = false) {
   gfx_line(S.M, y, S.W - S.M, y, 2);
   const int hh = 38;
   g_rows.clear();
+  if (move) {  // no rows: just say what moves where
+    S.pages = 1;
+    const size_t n = dayTicked();
+    text(kU, S.M + 4, y + 2, S.W - 2 * S.M - 8, hh, S.selected == g_moveFrom ? std::string("Tap the new day") : niceDay(S.selected), 0);
+    text(kT, S.M + 4, y + hh + 8, S.W - 2 * S.M - 8, 26, "Moving " + std::to_string(n) + (n == 1 ? " item" : " items") + " from " + niceDay(g_moveFrom), 0);
+    if (dayHasRepeat()) text(kT, S.M + 4, y + hh + 36, S.W - 2 * S.M - 8, 26, "A repeating event moves with all its repeats.", 0);
+    return;
+  }
   addDayRows(S.selected, false, g_rows, 46);
   if (multi) dropDoneRows();
   if (multi) {  // tick boxes, paged when the day has more than fit
@@ -482,15 +520,51 @@ inline void drawList(const bool multi = false) {
 }
 
 inline void drawDay() {
-  int y = header(niceDay(S.selected));
+  int y;
+  if (g_dayMode) {
+    y = header(niceDay(S.selected), std::to_string(dayTicked()) + " ticked");
+    addHit(76, 0, S.W - 76, S.TOP + S.HH, Act::Nop, 0);
+  } else {
+    y = header(niceDay(S.selected), "      ");  // room for the select icon
+    selectIcon(S.W - S.M - 56, S.TOP + 5);
+    addHit(S.W - 110, 0, 110, S.TOP + S.HH, Act::DayEnter, 0, true);
+  }
   const int nh = 46;
   button(S.M, y, 64, nh, "<", Act::DayStep, -1);
   button(S.W - S.M - 64, y, 64, nh, ">", Act::DayStep, 1);
   text(kU, S.M + 70, y, S.W - 2 * S.M - 140, nh, kDowLong[cal::weekday(S.selected)], 1);
   y += nh + 6;
-  const char* labels[2] = {"+ Event", "+ Task"};
-  const Act acts[2] = {Act::AddEvent, Act::AddDayTask};
-  const int barTop = bottomBar(2, labels, acts);
+  int barTop;
+  if (g_dayMode) {
+    const int gap = 8;
+    const int y2 = S.H - S.BH - S.M;
+    const int y1 = y2 - S.BH - gap;
+    if (g_dayAsk != 0) {
+      const int bw = (S.W - 2 * S.M - gap) / 2;
+      const size_t n = dayTicked();
+      text(kU, S.M, y2 - 56, S.W - 2 * S.M, 44, "Delete " + std::to_string(n) + (n == 1 ? " item?" : " items?"), 1);
+      barTop = y2 - 60;
+      if (dayHasRepeat()) {
+        text(kT, S.M, y2 - 82, S.W - 2 * S.M, 24, "A repeating event goes with all its repeats.", 1);
+        barTop = y2 - 86;
+      }
+      button(S.M, y2, bw, S.BH, "Delete", Act::DayYes, 0, true);
+      button(S.M + bw + gap, y2, bw, S.BH, "Cancel", Act::DayNo);
+    } else {
+      const int bw = (S.W - 2 * S.M - 2 * gap) / 3;
+      button(S.M, y1, bw, S.BH, "Tick all", Act::DayAll);
+      button(S.M + bw + gap, y1, bw, S.BH, "Done", Act::DayDone);
+      button(S.M + 2 * (bw + gap), y1, bw, S.BH, "Undone", Act::DayOpen);
+      button(S.M, y2, bw, S.BH, "Delete", Act::DayDel);
+      button(S.M + bw + gap, y2, bw, S.BH, "Move", Act::DayMove);
+      button(S.M + 2 * (bw + gap), y2, bw, S.BH, "Cancel", Act::DayExit);
+      barTop = y1;
+    }
+  } else {
+    const char* labels[2] = {"+ Event", "+ Task"};
+    const Act acts[2] = {Act::AddEvent, Act::AddDayTask};
+    barTop = bottomBar(2, labels, acts);
+  }
   const int bottom = drawNotice(barTop - 6);
   g_rows.clear();
   addDayRows(S.selected, false, g_rows);
@@ -499,7 +573,7 @@ inline void drawDay() {
     S.pages = 1;
     return;
   }
-  drawRows(y, bottom);
+  drawRows(y, bottom, false, g_dayMode ? 3 : 0);
 }
 
 // ---- an event ------------------------------------------------------------------------------------
@@ -652,16 +726,6 @@ inline void drawTaskDetail() {
   if (!S.message.empty()) text(kT, S.M, y1 - 34, S.W - 2 * S.M, 28, S.message, 1);
 }
 
-// The "select several" symbol on the header band: two ticked lines, in white.
-inline void selectIcon(const int x, const int y) {
-  for (int r = 0; r < 3; ++r) {
-    const int yy = y + r * 15;
-    gfx_rounded_rect(x, yy, 13, 13, 2, 2, 0);
-    if (r < 2) tick(x, yy, 13, false);
-    gfx_fill_rect(x + 20, yy + 5, 28, 3, 0);
-  }
-}
-
 inline void drawTodo() {
   clampList();
   if (S.lists.empty()) {
@@ -680,6 +744,33 @@ inline void drawTodo() {
   }
   int barTop;
   const int gap = 8;
+  if (g_selMode && g_selAsk == 3) {  // which list do the ticked tasks move to?
+    int y = S.TOP + S.HH + 8;
+    text(kU, S.M, y, S.W - 2 * S.M, 40, "Move " + std::to_string(g_sel.size()) + (g_sel.size() == 1 ? " task to:" : " tasks to:"), 1);
+    y += 46;
+    const int by = S.H - S.BH - S.M;
+    button(S.M, by, S.W - 2 * S.M, S.BH, "Cancel", Act::SelNo);
+    const int bottom = by - 6;
+    const int rh = 56;
+    std::vector<size_t> to;
+    for (size_t i = 0; i < S.lists.size(); ++i) {
+      if (i != S.curList) to.push_back(i);
+    }
+    const int fitN = std::max(1, (bottom - y) / rh);
+    const bool paged = to.size() > static_cast<size_t>(fitN);
+    const int perPage = paged ? std::max(1, (bottom - y - 52) / rh) : fitN;
+    S.pages = std::max(1, static_cast<int>((to.size() + static_cast<size_t>(perPage) - 1) / static_cast<size_t>(perPage)));
+    S.page = std::clamp(S.page, 0, S.pages - 1);
+    for (size_t k = static_cast<size_t>(S.page * perPage); k < to.size() && static_cast<int>(k) < (S.page + 1) * perPage; ++k) {
+      const cal::TaskList& l = S.lists[to[k]];
+      rbox(S.M, y, S.W - 2 * S.M, rh - 8, 2);
+      text(kU, S.M + 14, y, S.W - 2 * S.M - 28, rh - 8, show(l.name), 0);
+      addHit(S.M, y, S.W - 2 * S.M, rh - 8, Act::SelMoveTo, static_cast<int32_t>(to[k]));
+      y += rh;
+    }
+    if (S.pages > 1) pager(bottom);
+    return;
+  }
   if (g_selMode) {
     const int y2 = S.H - S.BH - S.M;
     const int y1 = y2 - S.BH - gap;
@@ -699,10 +790,11 @@ inline void drawTodo() {
       button(S.M, y1, bw, S.BH, "Tick all", Act::SelAll);
       button(S.M + bw + gap, y1, bw, S.BH, "Done", Act::SelDone);
       button(S.M + 2 * (bw + gap), y1, bw, S.BH, "Undone", Act::SelOpen);
-      const int sw = 132, mw = S.W - 2 * S.M - 2 * sw - 2 * gap;  // the middle one has the longest label
-      button(S.M, y2, sw, S.BH, "Delete", Act::SelDel);
-      button(S.M + sw + gap, y2, mw, S.BH, "Del done", Act::SelDelDone);
-      button(S.M + sw + mw + 2 * gap, y2, sw, S.BH, "Cancel", Act::SelExit);
+      const int qw = (S.W - 2 * S.M - 3 * gap) / 4;
+      button(S.M, y2, qw, S.BH, "Delete", Act::SelDel, 0, false, true);  // four narrow buttons: all in the small font
+      button(S.M + qw + gap, y2, qw, S.BH, "Del done", Act::SelDelDone, 0, false, true);
+      button(S.M + 2 * (qw + gap), y2, qw, S.BH, "Move", Act::SelMove, 0, false, true);
+      button(S.M + 3 * (qw + gap), y2, qw, S.BH, "Cancel", Act::SelExit, 0, false, true);
       barTop = y1;
     }
   } else {
@@ -753,6 +845,13 @@ inline void drawLists() {
   if (S.pages > 1) pager(bottom);
 }
 
+// An event that still has a day on or after today (a repeat with no end always does).
+inline bool eventUpcoming(const cal::Event& e) {
+  if (e.repeat == cal::Repeat::Dates) return std::max(e.end, e.dates.empty() ? e.end : e.dates.back()) >= S.today;
+  if (e.repeat != cal::Repeat::None) return !e.hasUntil || e.until >= S.today;
+  return e.end >= S.today;
+}
+
 inline void drawSearch() {
   header("Find");
   const int y = S.TOP + S.HH + 8;
@@ -760,36 +859,103 @@ inline void drawSearch() {
   text(kU, S.M + 10, y, S.W - 2 * S.M - 120, 48, S.search.empty() ? std::string("type a word") : S.search, 0);
   addHit(S.M, y, S.W - 2 * S.M - 100, 48, Act::FindAgain, 0, true);
   button(S.W - S.M - 92, y, 92, 48, "Find", Act::FindAgain);
+
+  // Filters: each button cycles. Tasks: Upcoming = open, Past = done. The list only narrows tasks.
+  if (S.searchList >= static_cast<int>(S.lists.size())) S.searchList = -1;
+  static const char* const kKind[] = {"All", "Events", "Tasks"};
+  static const char* const kWhen[] = {"Any time", "Upcoming", "Past"};
+  const int fw = (S.W - 2 * S.M - 12) / 3;
+  const int fy = y + 56;
+  button(S.M, fy, fw, 44, kKind[S.searchKind], Act::SearchKind, 0, S.searchKind != 0);
+  button(S.M + fw + 6, fy, fw, 44, kWhen[S.searchWhen], Act::SearchWhen, 0, S.searchWhen != 0);
+  const std::string lname = S.searchList < 0 ? std::string("All lists") : fit(kT, S.lists[static_cast<size_t>(S.searchList)].name, fw - 14);
+  button(S.M + 2 * (fw + 6), fy, fw, 44, lname.c_str(), Act::SearchList, 0, S.searchList >= 0);
+
   g_rows.clear();
-  if (!S.search.empty()) {
+  const bool filtered = S.searchKind != 0 || S.searchWhen != 0 || S.searchList >= 0;
+  if (!S.search.empty() || filtered) {
     const std::string key = cal::searchKey(S.search);
-    for (size_t i = 0; i < S.events.size(); ++i) {
-      if (!cal::matchesQuery(S.events[i], key)) continue;
-      Row r;
-      r.kind = 1;
-      r.idx = static_cast<int>(i);
-      r.day = S.events[i].start;
-      r.oStart = S.events[i].start;
-      r.oEnd = S.events[i].end;
-      r.h = kRowH;
-      g_rows.push_back(r);
+    const bool word = !S.search.empty();
+    if (S.searchKind != 2) {
+      for (size_t i = 0; i < S.events.size(); ++i) {
+        const cal::Event& e = S.events[i];
+        if (word && !cal::matchesQuery(e, key)) continue;
+        if (S.searchWhen == 1 && !eventUpcoming(e)) continue;
+        if (S.searchWhen == 2 && eventUpcoming(e)) continue;
+        Row r;
+        r.kind = 1;
+        r.idx = static_cast<int>(i);
+        r.day = e.start;
+        r.oStart = e.start;
+        r.oEnd = e.end;
+        r.h = kRowH;
+        if (S.searchWhen == 1 && e.repeat != cal::Repeat::None) {  // upcoming: show its next showing
+          std::vector<cal::Event> one(1, e);
+          std::vector<cal::Occurrence> occ;
+          cal::occurrencesIn(one, S.today, S.today + 366, occ);
+          const cal::Occurrence* nx = nullptr;
+          for (const cal::Occurrence& o : occ) {
+            if (!nx || o.start < nx->start) nx = &o;
+          }
+          if (nx) {
+            r.day = r.oStart = nx->start;
+            r.oEnd = nx->end;
+          }
+        }
+        g_rows.push_back(r);
+      }
+      const bool past = S.searchWhen == 2;  // soonest first, but the past newest first
+      std::stable_sort(g_rows.begin(), g_rows.end(), [&](const Row& a, const Row& b) {
+        return past ? a.day > b.day : a.day < b.day;
+      });
+      std::vector<Row> headed;  // a heading for each day
+      cal::Day lastDay = -1;
+      for (const Row& r : g_rows) {
+        if (r.day != lastDay) {
+          Row h;
+          h.kind = 0;
+          h.day = r.day;
+          h.h = kHeadH;
+          h.label = niceDay(r.day);
+          headed.push_back(h);
+          lastDay = r.day;
+        }
+        headed.push_back(r);
+      }
+      g_rows.swap(headed);
     }
-    for (size_t i = 0; i < S.tasks.size(); ++i) {
-      if (!cal::matchesQuery(S.tasks[i], key)) continue;
-      Row r;
-      r.kind = 2;
-      r.idx = static_cast<int>(i);
-      r.day = S.today;
-      r.h = kRowH;
-      g_rows.push_back(r);
+    if (S.searchKind != 1) {
+      const size_t before = g_rows.size();
+      for (size_t i = 0; i < S.tasks.size(); ++i) {
+        const cal::Task& t = S.tasks[i];
+        if (word && !cal::matchesQuery(t, key)) continue;
+        if (S.searchWhen == 1 && t.done) continue;
+        if (S.searchWhen == 2 && !t.done) continue;
+        if (S.searchList >= 0 && t.list != S.lists[static_cast<size_t>(S.searchList)].id) continue;
+        Row r;
+        r.kind = 2;
+        r.idx = static_cast<int>(i);
+        r.day = S.today;
+        r.h = kRowH;
+        g_rows.push_back(r);
+      }
+      if (before > 0 && g_rows.size() > before) {  // events came first: mark where the tasks start
+        Row h;
+        h.kind = 0;
+        h.h = kHeadH;
+        h.label = "Tasks";
+        g_rows.insert(g_rows.begin() + static_cast<std::ptrdiff_t>(before), h);
+      }
     }
   }
   if (g_rows.empty()) {
-    text(kT, S.M + 4, y + 62, S.W - 2 * S.M - 8, 40, S.search.empty() ? "Tap the box to search events and tasks." : "Nothing found.", 0);
+    const bool any = !S.search.empty() || filtered;
+    text(kT, S.M + 4, fy + 58, S.W - 2 * S.M - 8, 40,
+         any ? "Nothing found." : "Tap the box to type, or set a filter.", 0);
     S.pages = 1;
     return;
   }
-  drawRows(y + 56, S.H - S.M, true);
+  drawRows(fy + 52, S.H - S.M, true);
 }
 
 // ---- Send multiple -------------------------------------------------------------------------------
@@ -830,6 +996,8 @@ inline void drawMultiPick() {
     drawMonth(true);
   }
 }
+
+inline void drawMoveDay() { drawMonth(true, true); }
 
 inline size_t openOf(const uint32_t list) {
   size_t n = 0;
@@ -905,15 +1073,22 @@ inline void drawSettings() {
   int y = header("Settings");
   if (S.confirmRestore) {
     const int w = S.W - 2 * S.M;
-    text(kU, S.M, y + 30, w, 44, "Restore the backup?", 1);
-    text(kT, S.M, y + 90, w, 30, "Backup of " + S.bakWhen, 1);
-    text(kT, S.M, y + 124, w, 30, std::to_string(S.bakEv) + " events, " + std::to_string(S.bakTk) + " tasks, " + std::to_string(S.bakLs) + " lists", 1);
-    text(kT, S.M, y + 176, w, 30, "Now: " + std::to_string(S.events.size()) + " events, " + std::to_string(S.tasks.size()) + " tasks", 1);
-    text(kT, S.M, y + 210, w, 30, "Replaces everything you have now.", 1);
+    text(kU, S.M, y + 20, w, 44, "Restore the backup?", 1);
+    text(kT, S.M, y + 72, w, 30, "Backup of " + S.bakWhen, 1);
+    text(kT, S.M, y + 104, w, 30, "Backup: " + std::to_string(S.bakEv) + " events, " + std::to_string(S.bakTk) + " tasks, " + std::to_string(S.bakLs) + " lists", 1);
+    text(kT, S.M, y + 136, w, 30, "Now: " + std::to_string(S.events.size()) + " events, " + std::to_string(S.tasks.size()) + " tasks, " + std::to_string(S.lists.size()) + " lists", 1);
+    text(kU, S.M, y + 196, w, 40, "Merge", 1);
+    text(kT, S.M, y + 238, w, 30, "keeps what you have, adds what is missing:", 1);
+    text(kT, S.M, y + 266, w, 30,
+         "+" + std::to_string(S.mergeEv) + (S.mergeEv == 1 ? " event, +" : " events, +") + std::to_string(S.mergeTk) +
+             (S.mergeTk == 1 ? " task, +" : " tasks, +") + std::to_string(S.mergeLs) + (S.mergeLs == 1 ? " list" : " lists"), 1);
+    text(kU, S.M, y + 326, w, 40, "Replace all", 1);
+    text(kT, S.M, y + 368, w, 30, "deletes everything now, then restores.", 1);
     const int gap = 8;
     const int bw = (w - gap) / 2;
-    button(S.M, y + 270, bw, S.BH, "Restore", Act::RestoreYes, 0, true);
-    button(S.M + bw + gap, y + 270, bw, S.BH, "Cancel", Act::RestoreNo);
+    button(S.M, y + 420, bw, S.BH, "Merge", Act::RestoreMerge, 0, true);
+    button(S.M + bw + gap, y + 420, bw, S.BH, "Replace all", Act::RestoreYes);
+    button(S.M, y + 420 + S.BH + gap, w, S.BH, "Cancel", Act::RestoreNo);
     return;
   }
   const int rh = 58;
@@ -959,7 +1134,7 @@ inline void drawSettings() {
   y = shownEnd + 6;
   const bool last = S.page + 1 >= S.pages;
   if (last) text(kT, S.M, y, S.W - 2 * S.M, 24, "Edit in a browser: install the Daybook web plugin.", 0);
-  if (!S.message.empty()) text(kT, S.M, y + 28, S.W - 2 * S.M, 24, S.message, 0);
+  if (!S.message.empty()) text(kT, S.M, last ? y + 28 : y, S.W - 2 * S.M, 24, S.message, 0);  // above the pager on a full page
   if (last) text(kT, S.M, y + 56, S.W - 2 * S.M, 24, std::string("Daybook ") + kVersion, 0);
   if (S.pages > 1) pager(S.H - S.M);
 }

@@ -157,12 +157,8 @@ inline void drawFeeds() {
   const int y1 = S.H - S.BH - S.M;
   const int y2 = y1 - S.BH - gap;
   button(S.M, y2, bw, S.BH, "+ Add Feed", Act::FeedAdd);
-  button(S.M + bw + gap, y2, bw, S.BH, g_feedSyncStep > 0 ? "Syncing..." : "Sync Now", Act::FeedSync, 0, true);
+  button(S.M + bw + gap, y2, bw, S.BH, "Sync Now", Act::FeedSync, 0, true);
   button(S.M, y1, w, S.BH, "Back", Act::Back);
-  if (g_feedSyncStep == 2) {
-    g_feedSyncStep = 3;
-    sys_request_update();
-  }
 }
 
 inline void handleFeedUrlKb(const std::string& url) {
@@ -219,13 +215,13 @@ inline int routeExtra(const Act act, const int32_t value) {
       return 2;
     case Act::FeedDel:
       if (value >= 0 && static_cast<size_t>(value) < g_feeds.size()) {
-        g_feeds.erase(g_feeds.begin() + value);
-        saveFeeds();
+        removeFeed(static_cast<size_t>(value));
         g_feedStatus = "Feed removed.";
       }
       break;
     case Act::FeedSync:
-      return beginFeedSync();
+      syncAllFeeds();
+      break;
     default:
       return 0;
   }

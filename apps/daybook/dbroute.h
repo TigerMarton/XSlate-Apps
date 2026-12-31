@@ -25,6 +25,7 @@ inline void changed() {
 
 inline void go(const View v) {
   if (v != View::Todo) selExit();
+  if (v != View::MoveDay && v != View::Pick) dayExit();
   S.stack.push_back(S.view);
   S.view = v;
   S.page = 0;
@@ -36,9 +37,22 @@ inline void back() {
   S.confirmDelete = false;
   S.confirmRestore = false;
   if (S.view == View::Todo && g_selMode) {  // Back leaves select mode first
-    selExit();
+    if (g_selAsk != 0) {
+      g_selAsk = 0;
+    } else {
+      selExit();
+    }
     return;
   }
+  if (S.view == View::Day && g_dayMode) {
+    if (g_dayAsk != 0) {
+      g_dayAsk = 0;
+    } else {
+      dayExit();
+    }
+    return;
+  }
+  if (S.view == View::MoveDay) S.selected = g_moveFrom;  // then back to the day
   if (S.view == View::MultiTasks && M.openList >= 0) {  // from one list's tasks to the lists
     M.openList = -1;
     S.page = 0;
@@ -46,7 +60,6 @@ inline void back() {
   }
   if (S.view == View::Nearby) stopNearby();
   if (S.view == View::Year || S.view == View::Week || S.view == View::Feeds) {
-    if (S.view == View::Feeds) g_feedSyncStep = 0;
     S.view = (S.view == View::Feeds) ? View::Settings : View::Month;
     return;
   }
@@ -411,16 +424,32 @@ inline int route0(const Act act, const int32_t value) {
     case Act::OpenSettings:
       go(View::Settings);
       break;
-    case Act::OpenSearch:
+    case Act::OpenSearch:  // opens with the filters only: the keyboard comes when the box is tapped
       S.search.clear();
+      S.searchKind = 0;
+      S.searchWhen = 0;
+      S.searchList = -1;
+      S.page = 0;
       go(View::Search);
-      askKb(Kb::Find, "FIND", S.search, 40);
-      return 2;
+      break;
+    case Act::SearchKind:
+      S.searchKind = (S.searchKind + 1) % 3;
+      S.page = 0;
+      break;
+    case Act::SearchWhen:
+      S.searchWhen = (S.searchWhen + 1) % 3;
+      S.page = 0;
+      break;
+    case Act::SearchList:
+      ++S.searchList;
+      if (S.searchList >= static_cast<int>(S.lists.size())) S.searchList = -1;
+      S.page = 0;
+      break;
     case Act::FindAgain:
       askKb(Kb::Find, "FIND", S.search, 40);
       return 2;
     case Act::PickDay: {
-      if (S.view == View::MultiPick) {  // no jump into the day here: just look at it
+      if (S.view == View::MultiPick || S.view == View::MoveDay) {  // no jump into the day here: just look at it
         S.selected = value;
         openMonthOf(value);
         S.page = 0;
@@ -437,6 +466,7 @@ inline int route0(const Act act, const int32_t value) {
       go(View::Day);
       break;
     case Act::DayStep:
+      dayClear();
       S.selected = cal::clampDay(S.selected + value);
       openMonthOf(S.selected);
       S.page = 0;
@@ -635,8 +665,15 @@ inline int route2(const Act act, const int32_t value) {
       if (S.bakWhen.empty()) {
         S.message = "No backup on the card yet";
       } else {
+        int had = 0;
+        bool full = false;
+        mergeBackup(false, S.mergeEv, S.mergeTk, S.mergeLs, had, full);  // only counts what a merge would add
         S.confirmRestore = true;
       }
+      break;
+    case Act::RestoreMerge:
+      S.confirmRestore = false;
+      S.message = mergeNow();
       break;
     case Act::RestoreYes:
       S.confirmRestore = false;
@@ -701,6 +738,21 @@ inline int route3(const Act act, const int32_t value) {
       S.listEdit = value;
       go(View::ListForm);
       break;
+    case Act::ListUp:
+    case Act::ListDown: {
+      const size_t at = S.listEdit < 0 ? S.lists.size() : static_cast<size_t>(S.listEdit);
+      const size_t to = act == Act::ListUp ? at - 1 : at + 1;  // at - 1 wraps when at == 0 and is then out of range
+      if (at >= S.lists.size() || to >= S.lists.size()) break;
+      std::swap(S.lists[at], S.lists[to]);
+      if (S.curList == at) {
+        S.curList = to;
+      } else if (S.curList == to) {
+        S.curList = at;
+      }
+      S.listEdit = static_cast<int32_t>(to);
+      if (!saveLists()) S.message = "Card write failed";
+      break;
+    }
     case Act::ListName:
       askKb(Kb::ListName, "LIST NAME", S.ldraft.name, cal::kMaxListName);
       return 2;
@@ -1007,6 +1059,188 @@ inline int route4(const Act act, const int32_t value) {
   return 1;
 }
 
+// Day select mode, the Move screen, and moving ticked tasks to another list.
+inline int routeDay(const Act act, const int32_t value) {
+  const auto toggle = [](std::vector<uint32_t>& v, const uint32_t id) {
+    const auto at = std::find(v.begin(), v.end(), id);
+    if (at != v.end()) {
+      v.erase(at);
+    } else {
+      v.push_back(id);
+    }
+  };
+  switch (act) {
+    case Act::DayEnter:
+      g_dayMode = true;
+      dayClear();
+      break;
+    case Act::DayExit:
+      dayExit();
+      break;
+    case Act::DayEv:
+      if (value >= 0 && static_cast<size_t>(value) < S.events.size()) toggle(g_dEv, S.events[static_cast<size_t>(value)].id);
+      break;
+    case Act::DayTask:
+      if (value >= 0 && static_cast<size_t>(value) < S.tasks.size()) toggle(g_dTask, S.tasks[static_cast<size_t>(value)].id);
+      break;
+    case Act::DayAll: {
+      std::vector<cal::Occurrence> occ;
+      cal::occurrencesOn(S.events, S.selected, occ);
+      std::vector<size_t> due;
+      cal::tasksDueOn(S.tasks, S.selected, due);
+      size_t on = 0;
+      for (const cal::Occurrence& o : occ) on += dayEvOn(static_cast<int>(o.event)) ? 1 : 0;
+      for (const size_t i : due) on += dayTaskOn(static_cast<int>(i)) ? 1 : 0;
+      const bool all = on >= occ.size() + due.size();
+      dayClear();
+      if (!all) {
+        for (const cal::Occurrence& o : occ) {
+          if (!dayEvOn(static_cast<int>(o.event))) g_dEv.push_back(S.events[o.event].id);
+        }
+        for (const size_t i : due) g_dTask.push_back(S.tasks[i].id);
+      }
+      break;
+    }
+    case Act::DayDone:
+    case Act::DayOpen: {
+      if (g_dTask.empty()) {
+        S.message = "Tick tasks first";
+        break;
+      }
+      const std::vector<uint32_t> ids = g_dTask;
+      int n = 0;
+      for (const uint32_t id : ids) {  // by id: finishing a repeating task adds the next one
+        size_t at = S.tasks.size();
+        for (size_t i = 0; i < S.tasks.size(); ++i) {
+          if (S.tasks[i].id == id) {
+            at = i;
+            break;
+          }
+        }
+        if (at >= S.tasks.size()) continue;
+        if (act == Act::DayDone && !S.tasks[at].done) {
+          cal::completeTask(S.tasks, at, S.today, S.nowMin);
+          ++n;
+        } else if (act == Act::DayOpen && S.tasks[at].done) {
+          cal::Task& t = S.tasks[at];
+          t.done = false;
+          t.doneOn = 0;
+          t.doneMin = -1;
+          ++n;
+        }
+      }
+      S.message = n == 0 ? std::string(act == Act::DayDone ? "Already done" : "Already open")
+                         : (act == Act::DayDone ? "Marked " + std::to_string(n) + " done" : "Marked " + std::to_string(n) + " not done");
+      if (!saveTasks()) S.message = "Card write failed";
+      pushSleepAgenda();
+      break;
+    }
+    case Act::DayDel:
+      if (dayTicked() == 0) {
+        S.message = "Tick something first";
+      } else {
+        g_dayAsk = 1;
+      }
+      break;
+    case Act::DayNo:
+      g_dayAsk = 0;
+      break;
+    case Act::DayYes: {
+      const size_t n = dayTicked();
+      const std::vector<uint32_t> evs = g_dEv, tks = g_dTask;
+      S.events.erase(std::remove_if(S.events.begin(), S.events.end(),
+                                    [&](const cal::Event& e) { return std::find(evs.begin(), evs.end(), e.id) != evs.end(); }),
+                     S.events.end());
+      S.tasks.erase(std::remove_if(S.tasks.begin(), S.tasks.end(),
+                                   [&](const cal::Task& t) { return std::find(tks.begin(), tks.end(), t.id) != tks.end(); }),
+                    S.tasks.end());
+      S.trash = Trash{};
+      dayClear();
+      S.message = "Deleted " + std::to_string(n) + (n == 1 ? " item" : " items");
+      const bool savedEv = saveEvents();
+      const bool savedTk = saveTasks();
+      if (!savedEv || !savedTk) S.message = "Card write failed";
+      pushSleepAgenda();
+      break;
+    }
+    case Act::DayMove:
+      if (dayTicked() == 0) {
+        S.message = "Tick something first";
+        break;
+      }
+      g_moveFrom = S.selected;
+      go(View::MoveDay);
+      openMonthOf(S.selected);
+      break;
+    case Act::DayHere: {
+      if (value == 1) {  // Cancel
+        back();
+        break;
+      }
+      const cal::Day delta = S.selected - g_moveFrom;
+      if (delta == 0) {
+        S.message = "Pick another day";
+        break;
+      }
+      const cal::Day target = S.selected;
+      size_t n = 0;
+      for (cal::Event& e : S.events) {
+        if (std::find(g_dEv.begin(), g_dEv.end(), e.id) == g_dEv.end()) continue;
+        e.start = cal::clampDay(e.start + delta);
+        e.end = cal::clampDay(e.end + delta);
+        if (e.hasUntil) e.until = cal::clampDay(e.until + delta);
+        for (cal::Day& d : e.dates) d = cal::clampDay(d + delta);
+        ++n;
+      }
+      for (cal::Task& t : S.tasks) {
+        if (std::find(g_dTask.begin(), g_dTask.end(), t.id) == g_dTask.end()) continue;
+        t.due = cal::clampDay(t.due + delta);
+        t.hasDue = true;
+        for (cal::Day& d : t.dates) d = cal::clampDay(d + delta);
+        ++n;
+      }
+      dayClear();
+      g_dayMode = false;
+      back();  // to the day it came from
+      S.message = "Moved " + std::to_string(n) + (n == 1 ? " item to " : " items to ") + niceDay(target);
+      const bool savedEv = saveEvents();
+      const bool savedTk = saveTasks();
+      if (!savedEv || !savedTk) S.message = "Card write failed";
+      pushSleepAgenda();
+      break;
+    }
+    case Act::SelMove:
+      if (g_sel.empty()) {
+        S.message = "Tick tasks first";
+      } else if (S.lists.size() < 2) {
+        S.message = "No other list";
+      } else {
+        g_selAsk = 3;
+        S.page = 0;
+      }
+      break;
+    case Act::SelMoveTo: {
+      if (value < 0 || static_cast<size_t>(value) >= S.lists.size()) break;
+      const uint32_t list = S.lists[static_cast<size_t>(value)].id;
+      size_t n = 0;
+      for (cal::Task& t : S.tasks) {
+        if (std::find(g_sel.begin(), g_sel.end(), t.id) == g_sel.end()) continue;
+        t.list = list;
+        ++n;
+      }
+      g_selAsk = 0;
+      g_sel.clear();
+      S.page = 0;
+      S.message = "Moved " + std::to_string(n) + (n == 1 ? " task to " : " tasks to ") + show(S.lists[static_cast<size_t>(value)].name);
+      if (!saveTasks()) S.message = "Card write failed";
+      break;
+    }
+    default:
+      return 0;
+  }
+  return 1;
+}
+
 inline void route(const Act act, const int32_t value) {
   if (act == Act::Nop) return;
   S.message.clear();
@@ -1040,6 +1274,10 @@ inline void route(const Act act, const int32_t value) {
   }
   if (const int r4 = route4(act, value)) {
     if (r4 == 1) changed();
+    return;
+  }
+  if (const int rd = routeDay(act, value)) {
+    if (rd == 1) changed();
     return;
   }
   if (const int rx = routeExtra(act, value)) {
@@ -1080,8 +1318,6 @@ inline void loopOnce() {
   if (nbTick()) S.dirty = true;
   pollKeyboard();
   if (S.kb != Kb::None) return;  // the keyboard has the screen
-  if (pollFeedSync()) changed();
-  if (g_feedSyncStep != 0) return;  // wait for Wi-Fi / feed sync
 
   if (input_was_pressed(XSLATE_BTN_BACK)) {
     back();
@@ -1092,7 +1328,7 @@ inline void loopOnce() {
   const bool next = input_was_pressed(XSLATE_BTN_DOWN) || input_was_pressed(XSLATE_BTN_RIGHT);
   const bool prev = input_was_pressed(XSLATE_BTN_UP) || input_was_pressed(XSLATE_BTN_LEFT);
   if (next || prev) {
-    if (S.view == View::Month || (S.view == View::MultiPick && !M.list)) return route(next ? Act::NextMonth : Act::PrevMonth, 0);
+    if (S.view == View::Month || S.view == View::MoveDay || (S.view == View::MultiPick && !M.list)) return route(next ? Act::NextMonth : Act::PrevMonth, 0);
     if (S.view == View::DatePick) return route(Act::DateStep, next ? 1 : -1);
     if (pagesHere()) return route(next ? Act::PageNext : Act::PagePrev, 0);
   }
@@ -1105,7 +1341,7 @@ inline void loopOnce() {
     } else if (pagesHere()) {
       if (swipe == 1) return route(Act::PageNext, 0);
       if (swipe == 2) return route(Act::PagePrev, 0);
-    } else if ((S.view == View::Month || (S.view == View::MultiPick && !M.list)) && S.lastDownX > 40) {
+    } else if ((S.view == View::Month || S.view == View::MoveDay || (S.view == View::MultiPick && !M.list)) && S.lastDownX > 40) {
       if (swipe == 3) return route(Act::NextMonth, 0);
       if (swipe == 4) return route(Act::PrevMonth, 0);
     } else if (S.view == View::DatePick && S.lastDownX > 40) {
