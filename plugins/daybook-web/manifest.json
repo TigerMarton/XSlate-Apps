@@ -2,7 +2,7 @@
   "id": "daybook-web",
   "name": "Daybook Web UI",
   "title": "Daybook Calendar",
-  "version": "2.4.0",
+  "version": "2.7.0",
   "category": "plugin",
   "mount": "settings",
   "description": "Browser companion for Daybook 2: month, list and task views, repeats, undo, Google/iCloud .ics feed URLs, .ics backup and restore, and a sleep-screen picture with the agenda baked in.",

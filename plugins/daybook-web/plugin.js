@@ -209,6 +209,29 @@ CrossPoint.registerPlugin(async (container, api) => {
     return ka - kb || (a.ev.title < b.ev.title ? -1 : a.ev.title > b.ev.title ? 1 : 0);
   });
 
+  // Mark a task done / not done. A repeating task leaves a fresh copy for next time.
+  const markDone = (tasks, t, want) => {
+    t.done = want; t.doneOn = t.done ? today : null; t.doneMin = t.done ? nowMin() : null;
+    if (t.done && t.rep && t.due != null && tasks.length < LIM.tasks) {
+      const next = { ...t, id: nextId(tasks), created: today, done: false, doneOn: null, doneMin: null };
+      let ok = true;
+      if (t.rep === 5) {
+        const pick = (t.dates || []).find((x) => x > t.due && x >= today);
+        ok = pick != null;
+        if (ok) { next.due = pick; next.dates = t.dates.filter((x) => x > pick); next.rep = next.dates.length ? 5 : 0; }
+      } else {
+        const n = Math.max(t.every || 1, 1);
+        let due = t.due;
+        for (let i = 0; i < 4000; i++) {
+          due = t.rep === 1 ? due + n : t.rep === 2 ? due + 7 * n : addMonths(due, (t.rep === 4 ? 12 : 1) * n);
+          if (due >= today) break;
+        }
+        next.due = due;
+      }
+      t.rep = 0; t.every = 1; t.dates = [];
+      if (ok) tasks.push(next);
+    }
+  };
   // ---- operations: each re-reads the card first, changes one thing, writes it back, one at a time ----
   let chain = Promise.resolve();
   const op = (fn) => { const p = chain.then(fn); chain = p.catch(() => {}); return p; };
@@ -275,27 +298,68 @@ CrossPoint.registerPlugin(async (container, api) => {
     taskToggle: (id) => op(async () => {
       const d = { tasks: parseTasks(await rd(FILES.t)) }, t = d.tasks.find((x) => x.id === id);
       if (!t) throw new Error('That task is already gone');
-      t.done = !t.done; t.doneOn = t.done ? today : null; t.doneMin = t.done ? nowMin() : null;
-      if (t.done && t.rep && t.due != null && d.tasks.length < LIM.tasks) {  // a repeating task leaves a fresh copy for next time
-        const next = { ...t, id: nextId(d.tasks), created: today, done: false, doneOn: null, doneMin: null };
-        let ok = true;
-        if (t.rep === 5) {
-          const pick = (t.dates || []).find((x) => x > t.due && x >= today);
-          ok = pick != null;
-          if (ok) { next.due = pick; next.dates = t.dates.filter((x) => x > pick); next.rep = next.dates.length ? 5 : 0; }
-        } else {
-          const n = Math.max(t.every || 1, 1);
-          let due = t.due;
-          for (let i = 0; i < 4000; i++) {
-            due = t.rep === 1 ? due + n : t.rep === 2 ? due + 7 * n : addMonths(due, (t.rep === 4 ? 12 : 1) * n);
-            if (due >= today) break;
-          }
-          next.due = due;
-        }
-        t.rep = 0; t.every = 1; t.dates = [];
-        if (ok) d.tasks.push(next);
-      }
+      markDone(d.tasks, t, !t.done);
       await wr(FILES.t, putTasks(d.tasks));
+    }),
+    // Select several: one read, one write per file. `was` holds the old text, so Undo can put it straight back.
+    bulkDone: (ids, want) => op(async () => {
+      const ts = parseTasks(await rd(FILES.t)), I = new Set(ids);
+      let n = 0;
+      for (const t of ts.slice()) if (I.has(t.id) && t.done !== want) { markDone(ts, t, want); n++; }
+      if (!n) throw new Error(want ? 'Already done' : 'Already not done');
+      await wr(FILES.t, putTasks(ts));
+      return n;
+    }),
+    bulkDelete: (evIds, tkIds) => op(async () => {
+      const was = { e: await rd(FILES.e), t: await rd(FILES.t) }, ev = parseEvents(was.e), ts = parseTasks(was.t);
+      const E = new Set(evIds), T = new Set(tkIds), ne = ev.filter((x) => !E.has(x.id)), nt = ts.filter((x) => !T.has(x.id));
+      const n = ev.length - ne.length + ts.length - nt.length;
+      if (!n) throw new Error('Nothing to delete');
+      const was2 = {};
+      if (ne.length !== ev.length) { was2.e = was.e; await wr(FILES.e, putEvents(ne)); }
+      if (nt.length !== ts.length) { was2.t = was.t; await wr(FILES.t, putTasks(nt)); }
+      return { was: was2, n };
+    }),
+    // to = the day they should land on. Each item moves by (to - its own day), so a repeating event moves as a whole series.
+    // days = Map of 'e<id>' / 't<id>' -> the day the item was shown on.
+    bulkMoveDay: (days, to) => op(async () => {
+      const was = { e: await rd(FILES.e), t: await rd(FILES.t) }, ev = parseEvents(was.e), ts = parseTasks(was.t), was2 = {};
+      let n = 0;
+      for (const e of ev) {
+        const from = days.get('e' + e.id);
+        if (from == null) continue;
+        const dl = to - from;
+        e.start += dl; e.end += dl;
+        if (e.until != null) e.until += dl;
+        e.dates = (e.dates || []).map((x) => x + dl);
+        n++;
+      }
+      for (const t of ts) {
+        if (!days.has('t' + t.id)) continue;
+        const dl = t.due == null ? 0 : to - days.get('t' + t.id);
+        t.due = to;
+        t.dates = (t.dates || []).map((x) => x + dl);
+        n++;
+      }
+      if (!n) throw new Error('Nothing to move');
+      if (ev.some((e) => days.has('e' + e.id))) { was2.e = was.e; await wr(FILES.e, putEvents(ev)); }
+      if (ts.some((t) => days.has('t' + t.id))) { was2.t = was.t; await wr(FILES.t, putTasks(ts)); }
+      return { was: was2, n };
+    }),
+    bulkMoveList: (ids, list) => op(async () => {
+      const d = { tasks: parseTasks(await rd(FILES.t)), lists: parseLists(await rd(FILES.l)) };
+      repair(d);
+      if (!d.lists.some((l) => l.id === list)) throw new Error('That list is gone');
+      const I = new Set(ids), was = await rd(FILES.t);
+      let n = 0;
+      for (const t of d.tasks) if (I.has(t.id) && t.list !== list) { t.list = list; n++; }
+      if (!n) throw new Error('Already in that list');
+      await wr(FILES.t, putTasks(d.tasks));
+      return { was: { t: was }, n };
+    }),
+    bulkUndo: (was) => op(async () => {
+      if (was.e != null) await wr(FILES.e, was.e);
+      if (was.t != null) await wr(FILES.t, was.t);
     }),
     taskDelete: (id) => op(async () => {
       const ts = parseTasks(await rd(FILES.t)), at = ts.findIndex((x) => x.id === id);
@@ -331,6 +395,15 @@ CrossPoint.registerPlugin(async (container, api) => {
       const l = d.lists.find((x) => x.id === id);
       if (!name || !l) throw new Error('Cannot rename that list');
       l.name = name;
+      await wr(FILES.l, putLists(d.lists));
+    }),
+    // dir -1 = one place earlier (left), +1 = later. The order is the order in lists.txt, and the order the app shows.
+    listMove: (id, dir) => op(async () => {
+      const d = { tasks: [], lists: parseLists(await rd(FILES.l)) };
+      repair(d);
+      const at = d.lists.findIndex((x) => x.id === id), to = at + dir;
+      if (at < 0 || to < 0 || to >= d.lists.length) return;
+      [d.lists[at], d.lists[to]] = [d.lists[to], d.lists[at]];
       await wr(FILES.l, putLists(d.lists));
     }),
     listDelete: (id) => op(async () => {
@@ -469,6 +542,44 @@ CrossPoint.registerPlugin(async (container, api) => {
     return was;
   };
   ops.restore = (b) => op(() => putCalendar(b));
+  // Merge: keeps everything on the card and adds what the backup has and the card lacks. Nothing is removed or changed.
+  // Same rules as the app: an event with the same title, day(s), time and repeat, or a task with the same title, list and due day,
+  // counts as already there; lists match by name (the main list always matches the main list). Settings are left alone.
+  const mergeCalendar = (cur, b) => {
+    const be = parseEvents(b.events), bd = { tasks: parseTasks(b.tasks), lists: parseLists(b.lists) };
+    repair(bd);
+    const out = { events: cur.events.slice(), tasks: cur.tasks.slice(), lists: cur.lists.slice(), ne: 0, nt: 0, nl: 0, had: 0, full: false };
+    for (const e of be) {
+      if (out.events.some((o) => o.title === e.title && o.start === e.start && o.end === e.end && o.allDay === e.allDay && (e.allDay || o.startMin === e.startMin) && o.repeat === e.repeat)) { out.had++; continue; }
+      if (out.events.length >= LIM.events) { out.full = true; break; }
+      out.events.push({ ...e, dates: (e.dates || []).slice(), id: nextId(out.events) }); out.ne++;
+    }
+    const map = new Map();
+    for (const l of bd.lists) {
+      let mine = out.lists.find((o) => o.name.toLowerCase() === l.name.toLowerCase() || (l.id === MAIN && o.id === MAIN));
+      if (!mine && out.lists.length < LIM.lists) { mine = { id: nextId(out.lists), name: l.name }; out.lists.push(mine); out.nl++; }
+      if (mine) map.set(l.id, mine.id);
+    }
+    const first = out.lists.length ? out.lists[0].id : MAIN;
+    for (const t of bd.tasks) {
+      const list = map.has(t.list) ? map.get(t.list) : first;
+      if (out.tasks.some((o) => o.list === list && o.title === t.title && (o.due == null) === (t.due == null) && (t.due == null || o.due === t.due))) { out.had++; continue; }
+      if (out.tasks.length >= LIM.tasks) { out.full = true; break; }
+      out.tasks.push({ ...t, dates: (t.dates || []).slice(), id: nextId(out.tasks), list }); out.nt++;
+    }
+    return out;
+  };
+  // Returns { was, plan }: what the card held before (for Undo) and what was added.
+  ops.merge = (b) => op(async () => {
+    const d = { events: parseEvents(await rd(FILES.e)), tasks: parseTasks(await rd(FILES.t)), lists: parseLists(await rd(FILES.l)) };
+    repair(d);
+    const was = { events: putEvents(parseEvents(await rd(FILES.e))), tasks: putTasks(parseTasks(await rd(FILES.t))), lists: putLists(parseLists(await rd(FILES.l))), settings: (await rd(FILES.s).catch(() => '')).replace(/\s*$/, '\n').replace(/^\n$/, '') };
+    const plan = mergeCalendar(d, b);
+    if (plan.ne) await wr(FILES.e, putEvents(plan.events));
+    if (plan.nl) await wr(FILES.l, putLists(plan.lists));
+    if (plan.nt) await wr(FILES.t, putTasks(plan.tasks));
+    return { was, plan };
+  });
 
 
   // ---- sleep image: a picture with the day's agenda baked into it, saved as the card's /sleep.bmp ----
@@ -594,7 +705,7 @@ CrossPoint.registerPlugin(async (container, api) => {
     return { idx, plan, day, nowM };
   };
 
-  if (window.__dbkTest) window.__dbkTest = { parseEvents, putEvents, parseTasks, putTasks, parseLists, putLists, occIn, ops, makeBackup, makeIcs, parseBackup, agendaOf, sleepLines, cardPlan, headText, toGray, dither4, overlayCard, bmp2, quant4, parseCard, putCard, load, lockOpen, iso, parseDay, dnum, clip, cap };
+  if (window.__dbkTest) window.__dbkTest = { parseEvents, putEvents, parseTasks, putTasks, parseLists, putLists, occIn, ops, makeBackup, makeIcs, parseBackup, mergeCalendar, agendaOf, sleepLines, cardPlan, headText, toGray, dither4, overlayCard, bmp2, quant4, parseCard, putCard, load, lockOpen, iso, parseDay, dnum, clip, cap };
 
   // ---- the page ----
   const h = (tag, props, ...kids) => {
@@ -632,6 +743,7 @@ CrossPoint.registerPlugin(async (container, api) => {
 .dbk .row .tt{font-weight:600}.dbk .row.done .tt{text-decoration:line-through;color:GrayText;font-weight:400}.dbk .row.over .tt,.dbk .row.over .sub{color:var(--bad)}
 .dbk .row .x{flex:none;padding:2px 9px;opacity:.55}.dbk .row:hover .x{opacity:1}.dbk .toast button{margin-left:8px}
 .dbk .row input[type=checkbox]{width:20px;height:20px;accent-color:var(--ac);flex:none}
+.dbk .row.sel{background:var(--soft)}.dbk .pb{position:sticky;top:0;background:Canvas;z-index:5;padding:6px 0;border-bottom:1px solid var(--bd)}.dbk button:disabled{opacity:.4;cursor:default}
 .dbk .tag{font-size:12px;font-weight:700;color:var(--ac);flex:none;min-width:46px}
 .dbk .gh{font-weight:700;margin:14px 0 2px;padding-bottom:3px;border-bottom:2px solid var(--ac)}.dbk .gh.ov{color:var(--bad);border-color:var(--bad)}.dbk .gm{font-size:19px;font-weight:700;margin:18px 0 0}
 .dbk .tabs{display:flex;gap:6px;flex-wrap:wrap}.dbk .tabs button.on{background:var(--ac);border-color:var(--ac);color:#fff}
@@ -686,14 +798,99 @@ CrossPoint.registerPlugin(async (container, api) => {
   const taskSub = (t, withList) => [t.due != null ? 'due ' + nice(t.due) : '', t.done && t.doneOn != null ? 'done ' + nice(t.doneOn) + (t.doneMin != null ? ' ' + hm(t.doneMin) : '') : '', withList ? listName(t.list) : '', t.note].filter(Boolean).join(' \u00b7 ');
   const isOver = (t) => !t.done && t.due != null && t.due < today;
 
-  const taskRow = (t, withList) => h('div', { class: 'row' + (t.done ? ' done' : isOver(t) ? ' over' : ''), onclick: () => taskDialog(t) },
-    h('input', { type: 'checkbox', checked: t.done, onclick: (e) => e.stopPropagation(), onchange: () => { run(ops.taskToggle(t.id)); } }),
-    h('div', { class: 'grow' }, h('div', { class: 'tt' }, (t.star ? '\u2605 ' : '') + t.title), h('div', { class: 'sub' }, taskSub(t, withList) + (t.from ? ' \u00b7 @' + t.from : ''))),
-    xBtn(() => delTask(t)));
-  const evRow = (o) => h('div', { class: 'row', onclick: () => eventDialog(o.ev, o.start) },
-    h('div', { class: 'tag' }, o.ev.allDay ? 'all day' : hm(o.ev.startMin)),
-    h('div', { class: 'grow' }, h('div', { class: 'tt' }, o.ev.title), h('div', { class: 'sub' }, evSub(o) + (o.ev.from ? ' \u00b7 @' + o.ev.from : ''))),
-    xBtn(() => delEvent(o.ev, o.start)));
+  // ---- select several (like the app): tick items, then Done / Undone / Delete / Move ----
+  const sigOf = () => [S.view, S.sel, S.cur, S.y, S.m].join();
+  const startPick = () => { S.pick = { sig: sigOf(), sel: new Map() }; draw(); };
+  const pickFlip = (key, day) => { if (S.pick.sel.has(key)) S.pick.sel.delete(key); else S.pick.sel.set(key, day); draw(); };
+  const pickIds = (k) => [...S.pick.sel.keys()].filter((x) => x[0] === k).map((x) => +x.slice(1));
+  const selBtn = () => !S.pick && h('button', { title: 'Select several', onclick: startPick }, 'Select');
+  const pickCheck = (key, day) => h('input', { type: 'checkbox', checked: S.pick.sel.has(key), onclick: (e) => e.stopPropagation(), onchange: () => pickFlip(key, day) });
+  const confirmDel = () => {
+    const ei = pickIds('e'), ti = pickIds('t'), n = ei.length + ti.length;
+    if (!n) return;
+    const rep = ei.some((id) => { const e = S.d.events.find((x) => x.id === id); return e && e.repeat; });
+    const d = dlg('Delete ' + plural(n, 'item', 'items') + '?', h('div', {},
+      h('div', { class: 'sub' }, [ei.length && plural(ei.length, 'event', 'events'), ti.length && plural(ti.length, 'task', 'tasks')].filter(Boolean).join(' and ') + ' will be deleted. Undo stays for a few seconds.'),
+      rep && h('div', { class: 'sub' }, 'A repeating event is deleted whole, with all its days.')), [
+      h('button', { class: 'bad', onclick: async () => {
+        d.close(); S.pick = null;
+        const r = await run(ops.bulkDelete(ei, ti));
+        if (r) undoToast('Deleted ' + plural(r.n, 'item', 'items'), () => run(ops.bulkUndo(r.was), 'Restored'));
+      } }, 'Delete'),
+      h('button', { onclick: () => d.close() }, 'Cancel')]);
+  };
+  const moveDayDlg = () => {
+    if (!S.pick.sel.size) return;
+    const f = dateField('Move to day', S.view === 'm' ? S.sel : today);
+    const d = dlg('Move ' + plural(S.pick.sel.size, 'item', 'items'), h('div', {}, f.node, h('div', { class: 'sub' }, 'A repeating event moves as a whole series. A task gets this due day.')), [
+      h('button', { class: 'pri', onclick: async () => {
+        const to = parseDay(f.inp.value);
+        if (to == null) return toast('Pick a day', true);
+        d.close();
+        const days = new Map(S.pick.sel); S.pick = null;
+        const r = await run(ops.bulkMoveDay(days, to));
+        if (r) undoToast('Moved ' + plural(r.n, 'item', 'items') + ' to ' + nice(to), () => run(ops.bulkUndo(r.was), 'Undone'));
+      } }, 'Move here'),
+      h('button', { onclick: () => d.close() }, 'Cancel')]);
+  };
+  const moveListDlg = () => {
+    if (!S.pick.sel.size) return;
+    const sel = h('select', {}, S.d.lists.filter((l) => l.id !== S.cur).map((l) => h('option', { value: String(l.id) }, l.name)));
+    if (!sel.options.length) return toast('There is no other list', true);
+    const d = dlg('Move ' + plural(S.pick.sel.size, 'task', 'tasks') + ' to', h('div', {}, field('List', sel)), [
+      h('button', { class: 'pri', onclick: async () => {
+        const id = +sel.value, nm = listName(id);
+        d.close();
+        const ids = pickIds('t'); S.pick = null;
+        const r = await run(ops.bulkMoveList(ids, id));
+        if (r) undoToast('Moved ' + plural(r.n, 'task', 'tasks') + ' to ' + clip(nm, 20), () => run(ops.bulkUndo(r.was), 'Undone'));
+      } }, 'Move'),
+      h('button', { onclick: () => d.close() }, 'Cancel')]);
+  };
+  // rows = everything that can be ticked on this screen: [{ key, day }]; mode 'day' moves to a day, 'list' to another list.
+  const pickBar = (rows, mode) => {
+    if (!S.pick) return null;
+    const n = S.pick.sel.size, tk = pickIds('t').length, dis = (b) => { if (!n) b.disabled = true; return b; };
+    return h('div', { class: 'bar pb' }, h('div', { class: 'grow sub' }, n ? n + ' selected' : 'Tick items'),
+      h('button', { onclick: () => { rows.forEach((r) => S.pick.sel.set(r.key, r.day)); draw(); } }, 'Tick all'),
+      dis(h('button', { onclick: () => run(ops.bulkDone(pickIds('t'), true), 'Marked done') }, 'Done')),
+      dis(h('button', { onclick: () => run(ops.bulkDone(pickIds('t'), false), 'Marked not done') }, 'Undone')),
+      dis(h('button', { class: 'bad', onclick: confirmDel }, 'Delete')),
+      dis(h('button', { onclick: mode === 'list' ? moveListDlg : moveDayDlg }, 'Move\u2026')),
+      mode === 'list' && (() => {
+        const dn = S.d.tasks.filter((t) => t.list === S.cur && t.done).map((t) => t.id);
+        const b = h('button', { class: 'bad', onclick: () => {
+          const dd = dlg('Delete done tasks?', h('div', { class: 'sub' }, plural(dn.length, 'done task', 'done tasks') + ' in \u201c' + clip(listName(S.cur), 30) + '\u201d will be deleted. Undo stays for a few seconds.'), [
+            h('button', { class: 'bad', onclick: async () => {
+              dd.close(); S.pick = null;
+              const r = await run(ops.bulkDelete([], dn));
+              if (r) undoToast('Deleted ' + plural(r.n, 'done task', 'done tasks'), () => run(ops.bulkUndo(r.was), 'Restored'));
+            } }, 'Delete done'),
+            h('button', { onclick: () => dd.close() }, 'Cancel')]);
+        } }, 'Del done');
+        if (!dn.length) b.disabled = true;
+        return b;
+      })(),
+      h('button', { onclick: () => { S.pick = null; draw(); } }, 'Cancel'));
+  };
+
+  const taskRow = (t, withList) => S.pick
+    ? h('div', { class: 'row' + (S.pick.sel.has('t' + t.id) ? ' sel' : '') + (t.done ? ' done' : isOver(t) ? ' over' : ''), onclick: () => pickFlip('t' + t.id, t.due) },
+      pickCheck('t' + t.id, t.due),
+      h('div', { class: 'grow' }, h('div', { class: 'tt' }, (t.star ? '\u2605 ' : '') + t.title), h('div', { class: 'sub' }, taskSub(t, withList) + (t.from ? ' \u00b7 @' + t.from : ''))))
+    : h('div', { class: 'row' + (t.done ? ' done' : isOver(t) ? ' over' : ''), onclick: () => taskDialog(t) },
+      h('input', { type: 'checkbox', checked: t.done, onclick: (e) => e.stopPropagation(), onchange: () => { run(ops.taskToggle(t.id)); } }),
+      h('div', { class: 'grow' }, h('div', { class: 'tt' }, (t.star ? '\u2605 ' : '') + t.title), h('div', { class: 'sub' }, taskSub(t, withList) + (t.from ? ' \u00b7 @' + t.from : ''))),
+      xBtn(() => delTask(t)));
+  // anchor = the day this row is shown under (a repeating event is moved by the distance from it)
+  const evRow = (o, anchor = o.start) => S.pick
+    ? h('div', { class: 'row' + (S.pick.sel.has('e' + o.ev.id) ? ' sel' : ''), onclick: () => pickFlip('e' + o.ev.id, anchor) },
+      pickCheck('e' + o.ev.id, anchor), h('div', { class: 'tag' }, o.ev.allDay ? 'all day' : hm(o.ev.startMin)),
+      h('div', { class: 'grow' }, h('div', { class: 'tt' }, o.ev.title), h('div', { class: 'sub' }, evSub(o) + (o.ev.from ? ' \u00b7 @' + o.ev.from : ''))))
+    : h('div', { class: 'row', onclick: () => eventDialog(o.ev, o.start) },
+      h('div', { class: 'tag' }, o.ev.allDay ? 'all day' : hm(o.ev.startMin)),
+      h('div', { class: 'grow' }, h('div', { class: 'tt' }, o.ev.title), h('div', { class: 'sub' }, evSub(o) + (o.ev.from ? ' \u00b7 @' + o.ev.from : ''))),
+      xBtn(() => delEvent(o.ev, o.start)));
 
   const drawMonth = () => {
     const d = S.d, first = dnum(S.y, S.m, 1), lead = (wd(first) - d.first + 7) % 7, start = first - lead;
@@ -720,8 +917,9 @@ CrossPoint.registerPlugin(async (container, api) => {
     const evs = byDay(S.sel), ts = d.tasks.filter((t) => t.due === S.sel);
     const panel = h('div', { class: 'card' },
       h('div', { class: 'bar' }, h('div', { class: 'grow' }, h('div', { class: 'day-h' }, DOWL[wd(S.sel)] + ', ' + MON[civil(S.sel).m - 1] + ' ' + civil(S.sel).d), h('div', { class: 'sub' }, iso(S.sel))),
-        h('button', { class: 'pri', onclick: () => eventDialog(null, S.sel) }, '+ Event'), h('button', { onclick: () => taskDialog(null, S.sel) }, '+ Task')),
-      evs.map((o) => evRow(o)), ts.map((t) => taskRow(t, true)), !evs.length && !ts.length && h('div', { class: 'sub' }, 'Nothing planned.'));
+        h('button', { class: 'pri', onclick: () => eventDialog(null, S.sel) }, '+ Event'), h('button', { onclick: () => taskDialog(null, S.sel) }, '+ Task'), selBtn()),
+      pickBar(evs.map((o) => ({ key: 'e' + o.ev.id, day: S.sel })).concat(ts.map((t) => ({ key: 't' + t.id, day: t.due }))), 'day'),
+      evs.map((o) => evRow(o, S.sel)), ts.map((t) => taskRow(t, true)), !evs.length && !ts.length && h('div', { class: 'sub' }, 'Nothing planned.'));
     app.append(nav, grid, panel);
   };
 
@@ -731,15 +929,16 @@ CrossPoint.registerPlugin(async (container, api) => {
     d.tasks.forEach((t) => { if (!t.done && t.due != null && t.due >= today && t.due <= horizon) items.push({ day: t.due, t, k: 2 }); });
     items.sort((a, b) => a.day - b.day || a.k - b.k || (a.o && b.o ? (a.o.ev.allDay === b.o.ev.allDay ? a.o.ev.startMin - b.o.ev.startMin : a.o.ev.allDay ? -1 : 1) : 0));
     const late = d.tasks.filter(isOver).sort((a, b) => a.due - b.due);
-    app.append(h('div', { class: 'bar' }, h('div', { class: 'grow mt', style: 'text-align:left' }, 'Upcoming'), h('button', { class: 'pri', onclick: () => eventDialog(null, today) }, '+ Event'), h('button', { onclick: () => taskDialog(null, today) }, '+ Task')));
+    app.append(h('div', { class: 'bar' }, h('div', { class: 'grow mt', style: 'text-align:left' }, 'Upcoming'), h('button', { class: 'pri', onclick: () => eventDialog(null, today) }, '+ Event'), h('button', { onclick: () => taskDialog(null, today) }, '+ Task'), selBtn()));
     const card = h('div', { class: 'card' });
-    if (late.length) card.append(h('div', { class: 'gh ov' }, 'Overdue'), late.map((t) => taskRow(t, true)));
+    if (S.pick) card.append(pickBar(late.map((t) => ({ key: 't' + t.id, day: t.due })).concat(items.map((it) => (it.o ? { key: 'e' + it.o.ev.id, day: it.day } : { key: 't' + it.t.id, day: it.day }))), 'day'));
+    if (late.length) card.append(h('div', { class: 'gh ov' }, 'Overdue'), ...late.map((t) => taskRow(t, true)));
     let lm = -1, ld = -1;
     for (const it of items) {
       const c = civil(it.day), mk = c.y * 12 + c.m;
       if (mk !== lm) { lm = mk; ld = -1; card.append(h('div', { class: 'gm' }, MON[c.m - 1] + ' ' + c.y)); }
       if (it.day !== ld) { ld = it.day; card.append(h('div', { class: 'gh' }, DOWL[wd(it.day)] + ' ' + c.d + (it.day === today ? ' \u00b7 today' : ''))); }
-      card.append(it.o ? evRow({ ...it.o, start: it.day }) : taskRow(it.t, true));
+      card.append(it.o ? evRow({ ...it.o, start: it.day }, it.day) : taskRow(it.t, true));
     }
     if (!late.length && !items.length) card.append(h('div', { class: 'sub' }, 'Nothing coming up.'));
     app.append(card);
@@ -759,8 +958,17 @@ CrossPoint.registerPlugin(async (container, api) => {
         h('button', { onclick: () => { const n = prompt('New list name'); if (n) run(ops.listAdd(n).then((id) => { S.cur = id; })); } }, '+')),
       h('div', { class: 'card' },
         h('div', { class: 'bar' }, h('div', { class: 'grow day-h' }, listName(S.cur)),
+          h('button', { title: 'Move this list one place left', disabled: d.lists[0].id === S.cur, onclick: () => run(ops.listMove(S.cur, -1)) }, '\u2190'),
+          h('button', { title: 'Move this list one place right', disabled: d.lists[d.lists.length - 1].id === S.cur, onclick: () => run(ops.listMove(S.cur, 1)) }, '\u2192'),
           h('button', { onclick: () => { const n = prompt('Rename list', listName(S.cur)); if (n) run(ops.listRename(S.cur, n)); } }, 'Rename'),
-          S.cur !== MAIN && h('button', { class: 'bad', onclick: () => { const id = S.cur, nm = listName(id); S.cur = MAIN; delThen(ops.listDelete(id), 'list \u201c' + clip(nm, 20) + '\u201d', ops.listRestore); } }, 'Delete')),
+          S.cur !== MAIN && h('button', { class: 'bad', onclick: () => {
+            const id = S.cur, nm = listName(id), n = d.tasks.filter((t) => t.list === id).length;
+            const dd = dlg('Delete this list?', h('div', { class: 'sub' }, '\u201c' + clip(nm, 30) + '\u201d and its ' + plural(n, 'task', 'tasks') + ' will be deleted. Undo stays for a few seconds.'), [
+              h('button', { class: 'bad', onclick: () => { dd.close(); S.cur = MAIN; delThen(ops.listDelete(id), 'list \u201c' + clip(nm, 20) + '\u201d', ops.listRestore); } }, 'Delete list'),
+              h('button', { onclick: () => dd.close() }, 'Cancel')]);
+          } }, 'Delete'),
+          selBtn()),
+        pickBar(tasks.map((t) => ({ key: 't' + t.id, day: t.due })), 'list'),
         tasks.length > 0 && h('div', { class: 'sub' }, done + ' of ' + tasks.length + ' done'),
         tasks.length > 0 && h('div', { class: 'prog' }, h('i', { style: 'width:' + Math.round((100 * done) / tasks.length) + '%' })),
         h('div', { class: 'quick' }, quick, h('button', { class: 'pri', onclick: more }, 'More\u2026')),
@@ -769,6 +977,7 @@ CrossPoint.registerPlugin(async (container, api) => {
 
   const draw = () => {
     if (!S.d) return;
+    if (S.pick && S.pick.sig !== sigOf()) S.pick = null;
     app.replaceChildren();
     ({ m: drawMonth, l: drawList, t: drawTodo })[S.view]();
     seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.view));
@@ -805,13 +1014,27 @@ CrossPoint.registerPlugin(async (container, api) => {
     root.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   const askRestore = (b) => {
-    const body = h('div', {}, h('div', { class: 'sub' }, 'Backup: ' + b.ne + ' events, ' + b.nt + ' tasks, ' + b.nl + ' lists.'), h('div', { class: 'sub' }, 'Now: ' + S.d.events.length + ' events, ' + S.d.tasks.length + ' tasks, ' + S.d.lists.length + ' lists.'), h('div', { class: 'sub' }, 'Restoring replaces everything on the card. Undo stays for a few seconds.'));
-    const d = dlg('Restore this backup?', body, [h('button', { class: 'bad', onclick: async () => {
+    const m = mergeCalendar(S.d, b);
+    const body = h('div', {},
+      h('div', { class: 'sub' }, 'Backup: ' + plural(b.ne, 'event', 'events') + ', ' + plural(b.nt, 'task', 'tasks') + ', ' + plural(b.nl, 'list', 'lists') + '.'),
+      h('div', { class: 'sub' }, 'Now: ' + plural(S.d.events.length, 'event', 'events') + ', ' + plural(S.d.tasks.length, 'task', 'tasks') + ', ' + plural(S.d.lists.length, 'list', 'lists') + '.'),
+      h('div', { class: 'sub' }, h('b', {}, 'Merge'), ' keeps what you have and adds what is missing: +' + plural(m.ne, 'event', 'events') + ', +' + plural(m.nt, 'task', 'tasks') + ', +' + plural(m.nl, 'list', 'lists') + (m.had ? ' (' + m.had + ' already here)' : '') + '.'),
+      h('div', { class: 'sub' }, h('b', {}, 'Replace all'), ' deletes everything on the card first, then restores the backup.'),
+      h('div', { class: 'sub' }, 'Undo stays for a few seconds.'));
+    const d = dlg('Restore this backup?', body, [h('button', { class: 'pri', onclick: async () => {
+      d.close();
+      const r = await run(ops.merge(b));
+      if (!r) return;
+      const p = r.plan, parts = [p.ne && '+' + plural(p.ne, 'event', 'events'), p.nt && '+' + plural(p.nt, 'task', 'tasks'), p.nl && '+' + plural(p.nl, 'list', 'lists')].filter(Boolean);
+      if (!parts.length) return toast('Nothing to add: everything in the backup is already here');
+      undoToast('Merged ' + parts.join(', '), () => run(ops.restore(r.was), 'Undone'));
+    } }, 'Merge'), h('button', { class: 'bad', onclick: async () => {
       d.close();
       const was = await run(ops.restore(b));
       if (was) undoToast('Restored backup', () => run(ops.restore({ ...was, settings: was.settings }), 'Undone'));
-    } }, 'Restore'), h('button', { onclick: () => d.close() }, 'Cancel')]);
+    } }, 'Replace all'), h('button', { onclick: () => d.close() }, 'Cancel')]);
   };
   const backupDialog = () => {
     const file = h('input', { type: 'file', accept: '.ics,.txt,text/calendar,text/plain' });
